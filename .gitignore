@@ -14,3 +14,5 @@ data/raw/
 data/dataset/
 .env
 *.duckdb
+
+runs/

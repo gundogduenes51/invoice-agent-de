@@ -123,28 +123,29 @@ def parse_cii(xml: bytes) -> Invoice:
 
     lines = []
     for item in root.xpath(_xp("//IncludedSupplyChainTradeLineItem")):
-        lines.append(
-            LineItem(
-                name=_text(item, "SpecifiedTradeProduct/Name"),
-                quantity=_dec(_text(item, "//BilledQuantity")),
-                unit_code=(
-                    _first(item, "//BilledQuantity").get("unitCode")
-                    if _first(item, "//BilledQuantity") is not None
-                    else None
-                ),
-                net_unit_price=_dec(
-                    _text(item, "//NetPriceProductTradePrice/ChargeAmount")
-                ),
-                net_amount=_dec(_text(item, "//LineTotalAmount")),
-                vat_rate=_dec(
-                    _text(
-                        item,
-                        "//ApplicableTradeTax/RateApplicablePercent",
-                        "//ApplicableTradeTax/ApplicablePercent",
-                    )
-                ),
-            )
+        line = LineItem(
+            name=_text(item, "SpecifiedTradeProduct/Name"),
+            quantity=_dec(_text(item, "//BilledQuantity")),
+            unit_code=(
+                _first(item, "//BilledQuantity").get("unitCode")
+                if _first(item, "//BilledQuantity") is not None
+                else None
+            ),
+            net_unit_price=_dec(
+                _text(item, "//NetPriceProductTradePrice/ChargeAmount")
+            ),
+            net_amount=_dec(_text(item, "//LineTotalAmount")),
+            vat_rate=_dec(
+                _text(
+                    item,
+                    "//ApplicableTradeTax/RateApplicablePercent",
+                    "//ApplicableTradeTax/ApplicablePercent",
+                )
+            ),
         )
+        # ZUGFeRD 1.0 allows pure text lines (a note, no product or amount): not an invoice line.
+        if line.model_dump(exclude_none=True):
+            lines.append(line)
 
     return Invoice(
         invoice_number=_text(doc, "ID"),

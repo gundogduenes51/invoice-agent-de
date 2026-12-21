@@ -1,2 +1,3 @@
-def main() -> None:
-    print("Hello from invoice-agent-de!")
+from .cli import main
+
+__all__ = ["main"]
