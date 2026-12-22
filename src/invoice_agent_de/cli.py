@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import typer
@@ -116,7 +115,7 @@ def gold(pdf: Path) -> None:
     """Print the gold label read from a ZUGFeRD PDF's embedded XML."""
     from .gold import gold_from_pdf
 
-    console.print_json(json.loads(gold_from_pdf(pdf.read_bytes()).model_dump_json()))
+    console.print_json(gold_from_pdf(pdf.read_bytes()).model_dump_json())
 
 
 def main() -> None:
