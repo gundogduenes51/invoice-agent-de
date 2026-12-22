@@ -16,6 +16,16 @@ Same prompt and schema for both models, effort `medium`, layout text with compac
 | Claude Haiku 5.5 | 72 distinct | 95.3% | 51.4% | 96.4% | 92.6% | 4.4 s | $0.88 |
 | Claude Sonnet 5.5 | 72 distinct | 96.4% | 55.6% | 94.9% | 90.5% | 2.7 s | $11.28 |
 
+**Strict vs. corrected score.** Some of the fairness rules below were added after looking at the first model results. To keep that visible, every run is also scored in strict mode (`invoice-agent show <run> --strict`): uncorrected gold straight from the XML, and only the comparison rules fixed before any model ran (amount tolerance, ID whitespace, 90% name similarity, line matching).
+
+| Model | Invoices | Header field acc. strict / corrected | All header right strict / corrected | Line precision strict / corrected | Line field acc. strict / corrected |
+|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 190 | 94.3% / 97.0% | 38.9% / 64.7% | 96.1% / 100.0% | 86.2% / 95.3% |
+| Claude Haiku 5.5 | 72 distinct | 92.4% / 95.3% | 37.5% / 51.4% | 94.5% / 100.0% | 84.9% / 92.6% |
+| Claude Sonnet 5.5 | 72 distinct | 93.9% / 96.4% | 43.1% / 55.6% | 94.4% / 100.0% | 82.6% / 90.5% |
+
+The model ranking does not change between the two modes.
+
 Takeaways so far:
 - Sonnet costs ~13x more than Haiku and is not better on this task: +1.1 points on header fields, -2.1 on line fields. Haiku is the default.
 - The remaining errors are mostly sign conventions on credit notes and corrections, hierarchical sub-invoice lines (EXTENDED profile) merged into their parent, and which date is the due date when a cash discount date is also printed. Deterministic validators should catch part of this; that is the next step.

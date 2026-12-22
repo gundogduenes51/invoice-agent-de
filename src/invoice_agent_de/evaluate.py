@@ -90,6 +90,12 @@ def _core_tokens(v: str) -> list[str]:
     return [t for t in _norm_name(v).split() if t not in _NAME_NOISE]
 
 
+def _name_match_strict(a: str, b: str) -> bool:
+    """The day-1 rule only: normalized equality or >= 90% similarity."""
+    a, b = _norm_name(a), _norm_name(b)
+    return a == b or SequenceMatcher(None, a, b).ratio() >= 0.9
+
+
 def _name_match(a: str, b: str, prefix_ok: bool = False) -> bool:
     na, nb = _norm_name(a), _norm_name(b)
     if na == nb or SequenceMatcher(None, na, nb).ratio() >= 0.9:
@@ -144,12 +150,15 @@ def _empty(v) -> bool:
     return v is None or (isinstance(v, str) and not v.strip())
 
 
-def compare_value(field_name: str, gold, pred, page: str | None = None) -> str:
+def compare_value(
+    field_name: str, gold, pred, page: str | None = None, strict: bool = False
+) -> str:
+    """strict=True turns off every rule added after the first model results."""
     if _empty(gold) and _empty(pred):
         return "absent"
     if _empty(gold):
         return "hallucinated"
-    if not visible(field_name, gold, page):
+    if not strict and not visible(field_name, gold, page):
         return "unverifiable"
     if _empty(pred):
         return "missed"
@@ -158,10 +167,14 @@ def compare_value(field_name: str, gold, pred, page: str | None = None) -> str:
     elif field_name in ID_FIELDS:
         ok = _norm_id(str(gold)) == _norm_id(str(pred))
     elif field_name in NAME_FIELDS or field_name == "name":
-        ok = _name_match(str(gold), str(pred), prefix_ok=field_name == "name")
-    elif field_name == "unit_code":
+        ok = (
+            _name_match_strict(str(gold), str(pred))
+            if strict
+            else _name_match(str(gold), str(pred), prefix_ok=field_name == "name")
+        )
+    elif field_name == "unit_code" and not strict:
         ok = _unit_match(str(gold), str(pred))
-    elif field_name == "type_code":
+    elif field_name == "type_code" and not strict:
         ok = _type_class(str(gold)) == _type_class(str(pred))
     else:
         ok = str(gold).strip().upper() == str(pred).strip().upper()
@@ -223,9 +236,11 @@ class DocResult:
         )
 
 
-def compare(gold: Invoice, pred: Invoice, page: str | None = None) -> DocResult:
+def compare(
+    gold: Invoice, pred: Invoice, page: str | None = None, strict: bool = False
+) -> DocResult:
     header = {
-        f: compare_value(f, getattr(gold, f), getattr(pred, f), page)
+        f: compare_value(f, getattr(gold, f), getattr(pred, f), page, strict)
         for f in HEADER_FIELDS
     }
     res = DocResult(
@@ -240,7 +255,9 @@ def compare(gold: Invoice, pred: Invoice, page: str | None = None) -> DocResult:
             continue
         res.matched_lines += 1
         for f in LINE_FIELDS:
-            per_field[f][compare_value(f, getattr(g, f), getattr(p, f))] += 1
+            per_field[f][
+                compare_value(f, getattr(g, f), getattr(p, f), None, strict)
+            ] += 1
     res.lines = dict(per_field)
     return res
 

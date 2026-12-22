@@ -90,3 +90,29 @@ def test_compact_keeps_column_gap_but_drops_padding():
     from invoice_agent_de.extract import compact
 
     assert compact("Menge          Preis      \n") == "Menge   Preis"
+
+
+def test_strict_mode_turns_off_later_rules():
+    # Unit equivalence, type class and name containment exist only in the corrected score.
+    assert compare_value("unit_code", "C62", "H87") == "correct"
+    assert compare_value("unit_code", "C62", "H87", strict=True) == "wrong"
+    assert compare_value("type_code", "575", "380") == "correct"
+    assert compare_value("type_code", "575", "380", strict=True) == "wrong"
+    assert (
+        compare_value("seller_name", "Au bon moulin", "Au bon moulin SARL") == "correct"
+    )
+    assert (
+        compare_value("seller_name", "Au bon moulin", "Au bon moulin SARL", strict=True)
+        == "wrong"
+    )
+    # A gold name that is not on the page is unscored, but counts in strict mode.
+    assert (
+        compare_value("seller_name", "Alpha GmbH", "Beta GmbH", page="Beta GmbH")
+        == "unverifiable"
+    )
+    assert (
+        compare_value(
+            "seller_name", "Alpha GmbH", "Beta GmbH", page="Beta GmbH", strict=True
+        )
+        == "wrong"
+    )

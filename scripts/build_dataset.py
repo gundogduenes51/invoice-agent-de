@@ -56,6 +56,7 @@ def main() -> int:
         shutil.rmtree(OUT)
     (OUT / "gold").mkdir(parents=True)
     (OUT / "text").mkdir()
+    (OUT / "gold_raw").mkdir()
 
     seen_pdf: dict[str, str] = {}
     seen_xml: dict[str, str] = {}
@@ -125,6 +126,10 @@ def main() -> int:
         if excluded is None and len(text.strip()) < 50:
             excluded = "no_text_layer"
 
+        # Uncorrected gold for the strict score.
+        (OUT / "gold_raw" / f"{doc_id}.json").write_text(
+            parse_cii(xml, fix=False).model_dump_json(indent=2), encoding="utf-8"
+        )
         (OUT / "gold" / f"{doc_id}.json").write_text(
             gold.model_dump_json(indent=2), encoding="utf-8"
         )

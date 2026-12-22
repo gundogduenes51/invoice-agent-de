@@ -129,7 +129,10 @@ def _fix_gross_line_amount(line: LineItem) -> bool:
     return False
 
 
-def parse_cii(xml: bytes, corrections: list[str] | None = None) -> Invoice:
+def parse_cii(
+    xml: bytes, corrections: list[str] | None = None, fix: bool = True
+) -> Invoice:
+    """fix=False returns the XML as is, without the two gold corrections (strict eval)."""
     parser = etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=False)
     root = etree.fromstring(xml, parser)
 
@@ -195,14 +198,14 @@ def parse_cii(xml: bytes, corrections: list[str] | None = None) -> Invoice:
         )
         # ZUGFeRD 1.0 allows pure text lines (a note, no product or amount): not an invoice line.
         if line.model_dump(exclude_none=True):
-            if _fix_gross_line_amount(line) and corrections is not None:
+            if fix and _fix_gross_line_amount(line) and corrections is not None:
                 corrections.append("line_amount_gross_to_net")
             lines.append(line)
 
     due_date = _date(
         settlement, "SpecifiedTradePaymentTerms/DueDateDateTime/DateTimeString"
     )
-    if due_date is None:
+    if due_date is None and fix:
         due_date = _due_from_terms(settlement)
         if due_date is not None and corrections is not None:
             corrections.append("due_date_from_terms_text")

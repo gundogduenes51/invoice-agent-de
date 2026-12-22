@@ -103,11 +103,16 @@ def eval(
 
 
 @app.command()
-def show(run_dir: Path) -> None:
+def show(
+    run_dir: Path,
+    strict: bool = typer.Option(
+        False, help="Uncorrected gold, only rules fixed before any model ran"
+    ),
+) -> None:
     """Print the report of an existing run."""
     from .runner import report
 
-    print_report(report(run_dir))
+    print_report(report(run_dir, strict=strict))
 
 
 @app.command()

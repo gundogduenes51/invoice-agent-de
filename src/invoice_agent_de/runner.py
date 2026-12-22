@@ -123,7 +123,8 @@ def run(
     return out_dir
 
 
-def report(run_dir: Path, dataset: Path = DATASET) -> dict:
+def report(run_dir: Path, dataset: Path = DATASET, strict: bool = False) -> dict:
+    """strict=True: uncorrected gold and only the rules fixed before any model ran."""
     preds = [
         json.loads(line)
         for line in (run_dir / "predictions.jsonl")
@@ -138,17 +139,19 @@ def report(run_dir: Path, dataset: Path = DATASET) -> dict:
     gold_lines = pred_lines = matched_lines = 0
     for p in preds:
         gold = Invoice.model_validate_json(
-            (dataset / "gold" / f"{p['id']}.json").read_text(encoding="utf-8")
+            (
+                dataset / ("gold_raw" if strict else "gold") / f"{p['id']}.json"
+            ).read_text(encoding="utf-8")
         )
         page = (dataset / "text" / f"{p['id']}.txt").read_text(encoding="utf-8")
-        res = compare(gold, Invoice.model_validate(p["prediction"]), page)
+        res = compare(gold, Invoice.model_validate(p["prediction"]), page, strict)
         for f, outcome in res.header.items():
             header[f][outcome] += 1
         for f, c in res.lines.items():
             lines[f].update(c)
         gold_lines += res.gold_lines
         # Profiles without lines (MINIMUM, BASIC WL) cannot judge extra lines.
-        pred_lines += res.pred_lines if res.gold_lines else 0
+        pred_lines += res.pred_lines if (res.gold_lines or strict) else 0
         matched_lines += res.matched_lines
         doc_all_correct.append(res.header_all_correct)
         scored = [
@@ -166,7 +169,7 @@ def report(run_dir: Path, dataset: Path = DATASET) -> dict:
     latencies = [p["usage"]["latency_s"] for p in preds]
     costs = [p["usage"]["cost_usd"] for p in preds]
     summary = {
-        "run": run_dir.name,
+        "run": run_dir.name + (" (strict)" if strict else ""),
         "invoices": len(preds),
         "errors": sum(1 for p in preds if p["error"]),
         "header_field_accuracy": accuracy(total_header),
@@ -195,7 +198,7 @@ def report(run_dir: Path, dataset: Path = DATASET) -> dict:
             f: {"accuracy": accuracy(lines[f]), **lines[f]} for f in LINE_FIELDS
         },
     }
-    (run_dir / "report.json").write_text(
+    (run_dir / ("report_strict.json" if strict else "report.json")).write_text(
         json.dumps(summary, indent=2), encoding="utf-8"
     )
     return summary
