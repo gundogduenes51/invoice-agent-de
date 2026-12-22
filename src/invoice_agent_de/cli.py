@@ -111,6 +111,35 @@ def show(run_dir: Path) -> None:
 
 
 @app.command()
+def extract(
+    pdf: Path,
+    model: str = typer.Option("haiku", help="haiku, sonnet or a Claude model id"),
+    effort: str = typer.Option("medium", help="Claude effort: low, medium, high"),
+    show_text: bool = typer.Option(
+        False, "--show-text", help="Also print the text sent to the model"
+    ),
+) -> None:
+    """Extract one PDF with the LLM (the embedded XML is never used)."""
+    from .extract import ClaudeExtractor, compact
+    from .ingest import pdf_text
+
+    load_dotenv()
+    text, _pages = pdf_text(pdf)
+    if show_text:
+        console.rule("text sent to the model")
+        console.print(compact(text), markup=False, highlight=False)
+    ex = ClaudeExtractor(model, effort=effort).extract(text)
+    console.rule("model output")
+    console.print_json(ex.invoice.model_dump_json())
+    u = ex.usage
+    console.print(
+        f"{u.model}: {u.input_tokens} input + {u.output_tokens} output tokens, "
+        f"{u.latency_s:.1f}s, ${u.cost_usd:.5f}"
+        + (f"  ERROR {ex.error}" if ex.error else "")
+    )
+
+
+@app.command()
 def gold(pdf: Path) -> None:
     """Print the gold label read from a ZUGFeRD PDF's embedded XML."""
     from .gold import gold_from_pdf
