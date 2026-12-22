@@ -11,6 +11,7 @@ namespace sets work with one parser.
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
@@ -79,7 +80,56 @@ def extract_xml(pdf_bytes: bytes) -> bytes:
     return xml
 
 
-def parse_cii(xml: bytes) -> Invoice:
+_BIS_DATE = re.compile(
+    r"\bbis\s+(?:zum\s+)?(\d{1,2})\.(\d{1,2})\.(\d{4})", re.IGNORECASE
+)
+
+
+def _due_from_terms(settlement: etree._Element | None) -> date | None:
+    """Some samples state the due date only in the payment terms text ("netto bis 12.08.2018")."""
+    text = _text(settlement, "SpecifiedTradePaymentTerms/Description")
+    text = text or ""
+    # Prefer the net due date; a bare "bis" next to a cash discount may be the Skonto date.
+    netto = re.search(r"netto\s+(?:zahlbar\s+)?bis", text, re.IGNORECASE)
+    if netto:
+        m = _BIS_DATE.search(text, netto.start())
+    elif "skonto" in text.lower():
+        return None
+    else:
+        m = _BIS_DATE.search(text)
+    if not m:
+        return None
+    try:
+        return date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+    except ValueError:
+        return None
+
+
+def _fix_gross_line_amount(line: LineItem) -> bool:
+    """Old ZUGFeRD 1.0 samples put the VAT-inclusive amount in LineTotalAmount.
+
+    If quantity x net price matches the line amount only after adding VAT, the
+    page shows the net amount, so the gold label is corrected to it.
+    """
+    q, price, amount, rate = (
+        line.quantity,
+        line.net_unit_price,
+        line.net_amount,
+        line.vat_rate,
+    )
+    if None in (q, price, amount, rate) or not rate:
+        return False
+    net = q * price
+    tol = Decimal("0.01")
+    if abs(net - amount) <= tol:
+        return False
+    if abs(net * (1 + rate / 100) - amount) <= tol:
+        line.net_amount = net.quantize(Decimal("0.01"))
+        return True
+    return False
+
+
+def parse_cii(xml: bytes, corrections: list[str] | None = None) -> Invoice:
     parser = etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=False)
     root = etree.fromstring(xml, parser)
 
@@ -145,16 +195,24 @@ def parse_cii(xml: bytes) -> Invoice:
         )
         # ZUGFeRD 1.0 allows pure text lines (a note, no product or amount): not an invoice line.
         if line.model_dump(exclude_none=True):
+            if _fix_gross_line_amount(line) and corrections is not None:
+                corrections.append("line_amount_gross_to_net")
             lines.append(line)
+
+    due_date = _date(
+        settlement, "SpecifiedTradePaymentTerms/DueDateDateTime/DateTimeString"
+    )
+    if due_date is None:
+        due_date = _due_from_terms(settlement)
+        if due_date is not None and corrections is not None:
+            corrections.append("due_date_from_terms_text")
 
     return Invoice(
         invoice_number=_text(doc, "ID"),
         issue_date=_date(doc, "IssueDateTime/DateTimeString"),
         type_code=_text(doc, "TypeCode"),
         currency=currency,
-        due_date=_date(
-            settlement, "SpecifiedTradePaymentTerms/DueDateDateTime/DateTimeString"
-        ),
+        due_date=due_date,
         seller_name=_text(seller, "Name"),
         seller_vat_id=vat_id,
         buyer_name=_text(buyer, "Name"),

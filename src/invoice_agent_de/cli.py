@@ -30,6 +30,7 @@ def print_report(s: dict) -> None:
         "invoices with all header fields right", _pct(s["docs_all_header_correct"])
     )
     t.add_row("hallucinated fields", str(s["hallucinated_fields"]))
+    t.add_row("unscored: gold not on page", str(s.get("unverifiable_fields", 0)))
     t.add_row(
         "line recall / precision",
         f"{_pct(s['line_recall'])} / {_pct(s['line_precision'])}",
@@ -42,7 +43,15 @@ def print_report(s: dict) -> None:
     t.add_row("cost per 1000 invoices", f"${s['cost_per_1000_usd'] or 0:.2f}")
     console.print(t)
     f = Table(title="per field")
-    for c in ("field", "accuracy", "correct", "wrong", "missed", "hallucinated"):
+    for c in (
+        "field",
+        "accuracy",
+        "correct",
+        "wrong",
+        "missed",
+        "hallucinated",
+        "unverif.",
+    ):
         f.add_column(c, justify="right" if c != "field" else "left")
     for name, v in {
         **s["per_field"],
@@ -51,7 +60,10 @@ def print_report(s: dict) -> None:
         f.add_row(
             name,
             _pct(v["accuracy"]),
-            *(str(v.get(k, 0)) for k in ("correct", "wrong", "missed", "hallucinated")),
+            *(
+                str(v.get(k, 0))
+                for k in ("correct", "wrong", "missed", "hallucinated", "unverifiable")
+            ),
         )
     console.print(f)
 
@@ -68,6 +80,7 @@ def eval(
     unique: bool = typer.Option(
         False, help="One PDF per distinct invoice (72 instead of 190)"
     ),
+    workers: int = typer.Option(4, help="Parallel requests"),
     run_name: str = typer.Option(
         None, help="Output folder under runs/ (default derived from model)"
     ),
@@ -86,7 +99,7 @@ def eval(
         run_name
         or f"{extractor.name.replace('@', '_')}{'_unique' if unique else ''}{f'_n{limit}' if limit else ''}"
     )
-    run_dir = run(extractor, name, limit=limit, unique=unique)
+    run_dir = run(extractor, name, limit=limit, unique=unique, workers=workers)
     print_report(report(run_dir))
 
 

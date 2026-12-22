@@ -6,6 +6,8 @@ Each gold field gets one outcome:
   missed        gold present, prediction empty
   hallucinated  gold empty, prediction present
   absent        both empty (not scored)
+  unverifiable  gold name/ID does not appear on the page at all, so the
+                sample's XML and its visible page disagree (not scored)
 """
 
 from __future__ import annotations
@@ -42,9 +44,96 @@ def _norm_name(v: str) -> str:
     return " ".join(v.split())
 
 
-def _name_match(a: str, b: str) -> bool:
-    a, b = _norm_name(a), _norm_name(b)
-    return a == b or SequenceMatcher(None, a, b).ratio() >= 0.9
+# UN/ECE Rec 20 codes a reader cannot tell apart on the page ("Stk", "Stück").
+UNIT_EQUIVALENTS = [{"C62", "H87", "EA", "XPP"}]
+
+
+def _unit_match(a: str, b: str) -> bool:
+    a, b = a.strip().upper(), b.strip().upper()
+    return a == b or any(a in s and b in s for s in UNIT_EQUIVALENTS)
+
+
+# Words that do not identify a party: salutations and legal forms.
+_NAME_NOISE = {
+    "herr",
+    "herrn",
+    "frau",
+    "firma",
+    "fa",
+    "gmbh",
+    "ag",
+    "kg",
+    "ohg",
+    "ug",
+    "e",
+    "v",
+    "ev",
+    "a",
+    "g",
+    "co",
+    "mbh",
+    "haftungsbeschränkt",
+    "sarl",
+    "sas",
+    "sa",
+    "ltd",
+    "limited",
+    "inc",
+    "llc",
+    "bv",
+    "srl",
+    "spa",
+}
+
+
+def _core_tokens(v: str) -> list[str]:
+    return [t for t in _norm_name(v).split() if t not in _NAME_NOISE]
+
+
+def _name_match(a: str, b: str, prefix_ok: bool = False) -> bool:
+    na, nb = _norm_name(a), _norm_name(b)
+    if na == nb or SequenceMatcher(None, na, nb).ratio() >= 0.9:
+        return True
+    ta, tb = _core_tokens(a), _core_tokens(b)
+    if ta and tb:
+        if ta == tb:
+            return True
+        # One name contained in the other ("Versicherungsverein Musterstadt" in
+        # "MVM Musterhafter Versicherungsverein Musterstadt a.G.").
+        short, long_ = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
+        if len(short) >= 2 and set(short) <= set(long_):
+            return True
+    # Item names: pages often print name and description together ("Luftballon: Bunt, 500ml").
+    return (
+        prefix_ok and bool(na) and bool(nb) and (na.startswith(nb) or nb.startswith(na))
+    )
+
+
+# UNTDID 1001 codes grouped by what a reader can tell from the page.
+_CREDIT = {"381", "261", "262", "296", "308", "396", "420", "458", "532"}
+_CORRECTED = {"384", "471", "472", "473"}
+
+
+def _type_class(code: str) -> str:
+    c = code.strip()
+    return "credit" if c in _CREDIT else "corrected" if c in _CORRECTED else "invoice"
+
+
+def _squash(v: str) -> str:
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", v)).casefold()
+
+
+def visible(field_name: str, gold, page: str) -> bool:
+    """Is the gold value printed on the page? Only checked for names and identifiers."""
+    if page is None or field_name not in ID_FIELDS | NAME_FIELDS:
+        return True
+    sq = _squash(page)
+    if _squash(str(gold)) in sq:
+        return True
+    if field_name in NAME_FIELDS:
+        tokens = _core_tokens(str(gold)) or _norm_name(str(gold)).split()
+        return all(t in sq for t in tokens)
+    return False
 
 
 def _num_match(a: Decimal, b: Decimal, tol: Decimal = Decimal("0.005")) -> bool:
@@ -55,11 +144,13 @@ def _empty(v) -> bool:
     return v is None or (isinstance(v, str) and not v.strip())
 
 
-def compare_value(field_name: str, gold, pred) -> str:
+def compare_value(field_name: str, gold, pred, page: str | None = None) -> str:
     if _empty(gold) and _empty(pred):
         return "absent"
     if _empty(gold):
         return "hallucinated"
+    if not visible(field_name, gold, page):
+        return "unverifiable"
     if _empty(pred):
         return "missed"
     if field_name in AMOUNT_FIELDS or isinstance(gold, Decimal):
@@ -67,7 +158,11 @@ def compare_value(field_name: str, gold, pred) -> str:
     elif field_name in ID_FIELDS:
         ok = _norm_id(str(gold)) == _norm_id(str(pred))
     elif field_name in NAME_FIELDS or field_name == "name":
-        ok = _name_match(str(gold), str(pred))
+        ok = _name_match(str(gold), str(pred), prefix_ok=field_name == "name")
+    elif field_name == "unit_code":
+        ok = _unit_match(str(gold), str(pred))
+    elif field_name == "type_code":
+        ok = _type_class(str(gold)) == _type_class(str(pred))
     else:
         ok = str(gold).strip().upper() == str(pred).strip().upper()
     return "correct" if ok else "wrong"
@@ -123,12 +218,15 @@ class DocResult:
 
     @property
     def header_all_correct(self) -> bool:
-        return all(o in ("correct", "absent") for o in self.header.values())
+        return all(
+            o in ("correct", "absent", "unverifiable") for o in self.header.values()
+        )
 
 
-def compare(gold: Invoice, pred: Invoice) -> DocResult:
+def compare(gold: Invoice, pred: Invoice, page: str | None = None) -> DocResult:
     header = {
-        f: compare_value(f, getattr(gold, f), getattr(pred, f)) for f in HEADER_FIELDS
+        f: compare_value(f, getattr(gold, f), getattr(pred, f), page)
+        for f in HEADER_FIELDS
     }
     res = DocResult(
         header=header, gold_lines=len(gold.lines), pred_lines=len(pred.lines)

@@ -4,7 +4,32 @@ Document agent for German invoices: extracts EN 16931 fields from PDF invoices,
 checks them with deterministic rules and is evaluated against the XML embedded
 in real ZUGFeRD / Factur-X invoices.
 
-> Work in progress. The results table comes here once the eval runs.
+> Work in progress: extraction and eval are done; validators, repair loop, local model, API and MCP server are next.
+
+## Results (first run, 2026-12-22)
+
+Same prompt and schema for both models, effort `medium`, layout text with compacted whitespace.
+
+| Model | Invoices | Header field accuracy | All header fields right | Line recall | Line field accuracy | Latency p50 | Cost / 1000 invoices |
+|---|---|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 190 | 97.0% | 64.7% | 98.8% | 95.3% | 4.2 s | $0.84 |
+| Claude Haiku 5.5 | 72 distinct | 95.3% | 51.4% | 96.4% | 92.6% | 4.4 s | $0.88 |
+| Claude Sonnet 5.5 | 72 distinct | 96.4% | 55.6% | 94.9% | 90.5% | 2.7 s | $11.28 |
+
+Takeaways so far:
+- Sonnet costs ~13x more than Haiku and is not better on this task: +1.1 points on header fields, -2.1 on line fields. Haiku is the default.
+- The remaining errors are mostly sign conventions on credit notes and corrections, hierarchical sub-invoice lines (EXTENDED profile) merged into their parent, and which date is the due date when a cash discount date is also printed. Deterministic validators should catch part of this; that is the next step.
+- "All header fields right" is the strict per-invoice number: one wrong field out of 13 fails the invoice.
+
+### How the comparison stays fair
+
+The gold label comes from the embedded XML, but sample XML and visible page do not always agree. Rules, all documented in code:
+- Gold names and identifiers that do not appear on the page at all are not scored (4 fields in 190 invoices).
+- Credit-note vs. invoice is compared as a class (invoice / credit / corrected); the exact UNTDID code is often not printed.
+- C62 and H87 ("Stk") count as the same unit; a line name may include its printed description.
+- 31 gold due dates exist only in the payment terms text ("netto bis 12.08.2018") and were taken from there; 4 old ZUGFeRD 1.0 lines stored the VAT-inclusive amount and were corrected to the net amount shown on the page.
+- 18 PDFs share their visible text with another PDF whose XML has a different profile (e.g. MINIMUM vs. EN16931); profiles without lines are excluded from line precision.
+- A gold-oracle run (gold compared to itself) scores 100% on every metric and guards the harness.
 
 ## Dataset
 

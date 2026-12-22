@@ -9,7 +9,9 @@ from __future__ import annotations
 import hashlib
 import json
 import statistics
+import threading
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
 
@@ -41,14 +43,15 @@ class GoldExtractor:
 
     def __init__(self, dataset: Path = DATASET):
         self.dataset = dataset
-        self._by_text: dict[str, str] = {}
 
-    def extract(self, text: str) -> Extraction:
-        doc_id = self._by_text[text]
+    def extract_id(self, doc_id: str) -> Extraction:
         inv = Invoice.model_validate_json(
             (self.dataset / "gold" / f"{doc_id}.json").read_text(encoding="utf-8")
         )
         return Extraction(inv, None, Usage(self.name, 0, 0, 0.0, 0.0))
+
+    def extract(self, text: str) -> Extraction:
+        raise NotImplementedError("GoldExtractor is keyed by document id")
 
 
 def run(
@@ -57,6 +60,7 @@ def run(
     limit: int | None = None,
     dataset: Path = DATASET,
     unique: bool = False,
+    workers: int = 4,
 ) -> Path:
     out_dir = RUNS / run_name
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -79,36 +83,42 @@ def run(
             if not (r["content_key"] in seen or seen.add(r["content_key"]))
         ]
     rows = rows[:limit] if limit else rows
-    with pred_file.open("a", encoding="utf-8") as fh:
-        for i, row in enumerate(rows, 1):
-            if row["id"] in done:
-                continue
-            text = (dataset / "text" / f"{row['id']}.txt").read_text(encoding="utf-8")
+    todo = [r for r in rows if r["id"] not in done]
+    texts = {
+        r["id"]: (dataset / "text" / f"{r['id']}.txt").read_text(encoding="utf-8")
+        for r in todo
+    }
+
+    def work(row: dict) -> tuple[dict, Extraction | None, str | None]:
+        try:
             if isinstance(extractor, GoldExtractor):
-                extractor._by_text[text] = row["id"]
-            try:
-                ex = extractor.extract(text)
-            except Exception as exc:  # noqa: BLE001 - one bad call must not kill a paid run
-                print(
-                    f"[{i}/{len(rows)}] {row['id']}: ERROR {type(exc).__name__}: {exc}"
-                )
+                # Keyed by id: different PDFs can share identical visible text.
+                return row, extractor.extract_id(row["id"]), None
+            return row, extractor.extract(texts[row["id"]]), None
+        except Exception as exc:  # noqa: BLE001 - one bad call must not kill a paid run
+            return row, None, f"{type(exc).__name__}: {exc}"
+
+    lock = threading.Lock()
+    with (
+        pred_file.open("a", encoding="utf-8") as fh,
+        ThreadPoolExecutor(max_workers=workers) as pool,
+    ):
+        for n, (row, ex, err) in enumerate(pool.map(work, todo), 1):
+            if ex is None:
+                print(f"[{n}/{len(todo)}] {row['id']}: ERROR {err}")
                 continue
-            fh.write(
-                json.dumps(
-                    {
-                        "id": row["id"],
-                        "content_key": row["content_key"],
-                        "prediction": json.loads(ex.invoice.model_dump_json()),
-                        "usage": asdict(ex.usage),
-                        "error": ex.error,
-                    },
-                    ensure_ascii=False,
-                )
-                + "\n"
-            )
-            fh.flush()
+            record = {
+                "id": row["id"],
+                "content_key": row["content_key"],
+                "prediction": json.loads(ex.invoice.model_dump_json()),
+                "usage": asdict(ex.usage),
+                "error": ex.error,
+            }
+            with lock:
+                fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+                fh.flush()
             print(
-                f"[{i}/{len(rows)}] {row['id'][:60]} {ex.usage.latency_s:.1f}s ${ex.usage.cost_usd:.4f}"
+                f"[{n}/{len(todo)}] {row['id'][:60]} {ex.usage.latency_s:.1f}s ${ex.usage.cost_usd:.4f}"
             )
     return out_dir
 
@@ -130,16 +140,22 @@ def report(run_dir: Path, dataset: Path = DATASET) -> dict:
         gold = Invoice.model_validate_json(
             (dataset / "gold" / f"{p['id']}.json").read_text(encoding="utf-8")
         )
-        res = compare(gold, Invoice.model_validate(p["prediction"]))
+        page = (dataset / "text" / f"{p['id']}.txt").read_text(encoding="utf-8")
+        res = compare(gold, Invoice.model_validate(p["prediction"]), page)
         for f, outcome in res.header.items():
             header[f][outcome] += 1
         for f, c in res.lines.items():
             lines[f].update(c)
         gold_lines += res.gold_lines
-        pred_lines += res.pred_lines
+        # Profiles without lines (MINIMUM, BASIC WL) cannot judge extra lines.
+        pred_lines += res.pred_lines if res.gold_lines else 0
         matched_lines += res.matched_lines
         doc_all_correct.append(res.header_all_correct)
-        scored = [o for o in res.header.values() if o != "absent"]
+        scored = [
+            o
+            for o in res.header.values()
+            if o not in ("absent", "unverifiable", "hallucinated")
+        ]
         if scored:
             group_scores[p["content_key"]].append(
                 sum(o == "correct" for o in scored) / len(scored)
@@ -160,6 +176,7 @@ def report(run_dir: Path, dataset: Path = DATASET) -> dict:
         if group_scores
         else None,
         "hallucinated_fields": total_header["hallucinated"],
+        "unverifiable_fields": total_header["unverifiable"],
         "docs_all_header_correct": sum(doc_all_correct) / len(doc_all_correct)
         if doc_all_correct
         else None,

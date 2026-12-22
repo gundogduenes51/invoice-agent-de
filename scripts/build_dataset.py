@@ -88,7 +88,8 @@ def main() -> int:
         seen_xml[xml_hash] = path.as_posix()
 
         try:
-            gold = parse_cii(xml)
+            corrections: list[str] = []
+            gold = parse_cii(xml, corrections)
         except Exception as exc:  # noqa: BLE001
             stats["xml_parse_error"] += 1
             print(f"skip (xml parse): {path.relative_to(RAW)} [{exc}]", file=sys.stderr)
@@ -109,6 +110,8 @@ def main() -> int:
             flags.append("gold_missing_gross")
         if not gold.lines:
             flags.append("gold_no_lines")
+        for c in sorted(set(corrections)):
+            flags.append(f"gold_fix:{c}")
         # Sanity: does the visible PDF show the same invoice as the XML? Some sample
         # PDFs carry an XML that belongs to a different invoice; those gold labels
         # would punish the model for reading the page correctly, so we exclude them.
