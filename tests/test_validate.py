@@ -1,4 +1,4 @@
-"""Tests for the validators. They fail until the TODO functions are written."""
+"""Tests for the validators."""
 
 from decimal import Decimal as D
 

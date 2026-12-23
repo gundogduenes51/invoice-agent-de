@@ -4,12 +4,9 @@ Each check returns None when it passes (or cannot run because a value is
 missing) and a short English message when it fails. The repair loop will show
 these messages to the model, so a message should name the fields to look at
 again and the numbers that disagree.
-
-Enes writes the four functions marked TODO. Run `py -3 -m uv run pytest
-tests/test_validate.py -v` until everything is green.
 """
 
-import re  # noqa: F401  (you will need it in vat_id_valid)
+import re
 from decimal import Decimal
 
 from .schema import Invoice
@@ -26,8 +23,14 @@ def check_totals(inv: Invoice) -> str | None:
     - Credit notes have negative amounts; the rule holds for them too.
     - Example message: "net_total 100.00 + vat_total 19.00 = 119.00, but gross_total is 191.00"
     """
-    # TODO(Enes)
-    raise NotImplementedError
+
+    if inv.net_total is None or inv.vat_total is None or inv.gross_total is None:
+        return None
+    expected = inv.net_total + inv.vat_total
+    diff = abs(expected - inv.gross_total)
+    if diff > TOLERANCE:
+        return f"net_total {inv.net_total} + vat_total {inv.vat_total} = {expected}, but gross_total is {inv.gross_total}"
+    return None
 
 
 def check_lines_sum(inv: Invoice) -> str | None:
@@ -38,11 +41,18 @@ def check_lines_sum(inv: Invoice) -> str | None:
     - Compare within TOLERANCE.
     - Example message: "the lines' net_amount add up to 473.00, but net_total is 437.00"
     - Open decision (see chat): document level discounts and charges (BT-107,
-      BT-108) are not in the schema yet, so this rule is wrong for 38 of 178
+      BT-108) are not in the schema yet, so this rule is wrong for 38 of 174
       gold invoices.
     """
-    # TODO(Enes)
-    raise NotImplementedError
+    if not inv.lines or inv.net_total is None:
+        return None
+    if any(i.net_amount is None for i in inv.lines):
+        return None
+    lines_total = sum(i.net_amount for i in inv.lines)
+    diff = abs(lines_total - inv.net_total)
+    if diff > TOLERANCE:
+        return f"the lines' net_amount add up to {lines_total}, but net_total is {inv.net_total}"
+    return None
 
 
 def iban_valid(iban: str) -> bool:
@@ -56,8 +66,12 @@ def iban_valid(iban: str) -> bool:
     Also return False for anything that is not 2 letters + 2 digits + 11 to 30
     letters or digits (too short, symbols, ...).
     """
-    # TODO(Enes)
-    raise NotImplementedError
+    s = iban.replace(" ", "").upper()
+    if not re.fullmatch(r"[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}", s):
+        return False
+    rearranged = s[4:] + s[:4]
+    digits = "".join(str(int(c, 36)) for c in rearranged)
+    return int(digits) % 97 == 1
 
 
 def vat_id_valid(vat_id: str) -> bool:
@@ -70,11 +84,20 @@ def vat_id_valid(vat_id: str) -> bool:
     - any other country: 2 letters + 2 to 12 letters or digits
     Hint: re.fullmatch.
     """
-    # TODO(Enes)
-    raise NotImplementedError
+    s = vat_id.replace(" ", "").upper()
+    country = s[:2]
+    if country == "DE":
+        pattern = r"DE[0-9]{9}"
+    elif country == "FR":
+        pattern = r"FR[A-Z0-9]{2}[0-9]{9}"
+    elif country == "GB":
+        pattern = r"GB[0-9]{9}"
+    else:
+        pattern = r"[A-Z]{2}[A-Z0-9]{2,12}"
+    return re.fullmatch(pattern, s) is not None
 
 
-# ---- Written by Claude: wrappers and the entry point -----------------------
+# ---- Wrappers and the entry point ------------------------------------------
 
 
 def check_iban(inv: Invoice) -> str | None:
