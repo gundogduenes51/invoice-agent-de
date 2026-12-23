@@ -66,6 +66,9 @@ def test_printed_bad_iban_is_not_an_alarm():
     bad = inv(allowance="-0.23", iban="DE12123456789012345678")
     assert repair_alarms(bad, PAGE + "\nIBAN DE12 1234 5678 9012 3456 78") == []
     assert len(repair_alarms(bad, PAGE)) == 1
+    # The model lost the last digits: the rest is on the page, but not the IBAN.
+    cut = inv(allowance="-0.23", iban="DE121234567890123456")
+    assert len(repair_alarms(cut, PAGE + "\nIBAN DE12 1234 5678 9012 3456 78")) == 1
 
 
 # ---- accept_repair (Enes) -----------------------------------------------------

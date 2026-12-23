@@ -27,6 +27,18 @@ The table above uses the first schema (13 header fields), so both models are com
 
 On the original 13 fields the new run scores 97.2% (before: 97.0%). `allowance_total` itself is only 62.2% correct: 13 of its 14 errors are the same corrected invoice in 13 layouts, where the prompt's "always positive" instruction loses the minus sign. `check_lines_sum` flags all 14.
 
+**Local models: no invoice data leaves the machine.** Same 190 invoices, instructions and 15-field schema, first read without repair. Local models run in Ollama on a laptop GPU with 8 GB (RTX 5060), one invoice at a time, 4-bit, no thinking.
+
+| Model | Header field acc. strict / corrected | Per distinct invoice | All header right | Line field acc. | ... without unit code | Latency p50 | API cost / 1000 |
+|---|---|---|---|---|---|---|---|
+| Claude Haiku 5.5 (cloud) | 94.2% / 96.7% | 95.2% | 61.1% | 94.3% | 95.6% | 4.2 s | $0.90 |
+| Qwen3.5 4B (local) | 92.4% / 94.7% | 93.7% | 42.1% | 81.5% | 95.2% | 4.7 s | none |
+| Granite 4.2 8B (local) | 90.2% / 92.9% | 91.2% | 41.6% | 81.7% | 94.0% | 7.0 s | none |
+
+- The line gap is almost only the unit code: local models copy "Stk" from the page instead of the UN/ECE code H87.
+- The smaller model is better and faster here. This is one run per model on sample invoices, so small differences should not be over-read.
+- The checks matter more for local models: 14 invoices with an alarm for Haiku (all with a real error), 39 for Qwen (34) and 56 for Granite (51). Granite got 10 IBANs wrong by dropping or swapping digits, and the checksum caught all 10.
+
 **Repair loop (Haiku, 190 invoices, corrected score).** If a check fails, the model sees the page, its earlier answer and the failed check, at most twice. A new answer is only kept if no alarm is left, every changed amount is printed on the page and no value was removed; otherwise the first answer stays and the invoice is marked `needs_review`.
 
 | | Header field acc. | Per distinct invoice | All header right | Cost / 1000 |

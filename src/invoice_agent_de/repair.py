@@ -33,7 +33,7 @@ def repair_alarms(inv: Invoice, page: str) -> list[str]:
     correctly, so there is nothing to repair.
     """
     alarms = [check_totals(inv), check_lines_sum(inv), check_vat_id(inv)]
-    if inv.iban and _squash(inv.iban) not in _squash(page):
+    if inv.iban and not _iban_on_page(inv.iban, page):
         alarms.append(check_iban(inv))
     return [a for a in alarms if a is not None]
 
@@ -150,6 +150,11 @@ def outcome_changes(
 
 def _squash(s: str) -> str:
     return re.sub(r"\s", "", s).upper()
+
+
+def _iban_on_page(iban: str, page: str) -> bool:
+    """Printed completely? An IBAN with the last digits cut off does not count."""
+    return bool(re.search(re.escape(_squash(iban)) + r"(?![0-9])", _squash(page)))
 
 
 def _line_amounts(inv: Invoice) -> int:
