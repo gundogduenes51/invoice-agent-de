@@ -12,6 +12,7 @@ wheels/
 # Data: raw corpora are re-downloaded, the dataset is rebuilt by scripts/build_dataset.py
 data/raw/
 data/dataset/
+data/heldout/
 data/inbox/
 .env
 *.duckdb

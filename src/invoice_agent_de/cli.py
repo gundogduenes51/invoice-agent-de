@@ -95,21 +95,28 @@ def eval(
     run_name: str = typer.Option(
         None, help="Output folder under runs/ (default derived from model)"
     ),
+    dataset: Path = typer.Option(  # noqa: B008
+        None, help="Another dataset folder, e.g. a held-out one"
+    ),
 ) -> None:
     """Run an extractor over the dataset and print the scores."""
-    from .runner import GoldExtractor, report, run
+    from .runner import DATASET, GoldExtractor, report, run
+
+    dataset = dataset or DATASET
 
     load_dotenv()
     if model == "gold":
-        extractor = GoldExtractor()
+        extractor = GoldExtractor(dataset)
     else:
         extractor = make_extractor(model, effort)
     name = (
         run_name
         or f"{extractor.name.replace('@', '_')}{'_unique' if unique else ''}{f'_n{limit}' if limit else ''}"
     )
-    run_dir = run(extractor, name, limit=limit, unique=unique, workers=workers)
-    print_report(report(run_dir))
+    run_dir = run(
+        extractor, name, limit=limit, dataset=dataset, unique=unique, workers=workers
+    )
+    print_report(report(run_dir, dataset))
 
 
 @app.command()

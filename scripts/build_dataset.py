@@ -6,7 +6,7 @@ For every PDF that the corpus marks as correct:
   3. drop exact duplicates (same PDF bytes or same XML),
   4. write data/dataset/{manifest.jsonl, gold/*.json, text/*.txt}.
 
-Usage: uv run python scripts/build_dataset.py
+Usage: uv run python scripts/build_dataset.py [raw folder] [output folder]
 """
 
 from __future__ import annotations
@@ -28,8 +28,8 @@ from invoice_agent_de.gold import (
 from invoice_agent_de.ingest import pdf_text, sha256
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / "data" / "raw"
-OUT = ROOT / "data" / "dataset"
+RAW = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "data" / "raw"
+OUT = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else ROOT / "data" / "dataset"
 
 
 def candidate_pdfs() -> list[Path]:
