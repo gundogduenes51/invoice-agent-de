@@ -77,3 +77,7 @@ The MCP server has no approve tool on purpose: an invoice could contain hidden t
 ## Built with
 
 Python, Pydantic, Anthropic API with structured outputs, Ollama, MCP, SQLite, pytest, GitHub Actions.
+
+## License
+
+[MIT](LICENSE). The sample invoices are downloaded separately and have their own license (Apache-2.0).
