@@ -14,5 +14,7 @@ data/raw/
 data/dataset/
 .env
 *.duckdb
+# Processed invoices: real business data, never commit
+*.db
 
 runs/

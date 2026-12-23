@@ -203,5 +203,33 @@ def route(pdf: Path) -> None:
         console.print(f"needs review: {c}", markup=False)
 
 
+@app.command()
+def history() -> None:
+    """List the processed invoices and their status."""
+    from .history import History
+
+    h = History()
+    for i, status, inv in h.rows():
+        console.print(
+            f"#{i} {status:<9} {inv.seller_name} | {inv.invoice_number} | "
+            f"{inv.issue_date} | {inv.gross_total}",
+            markup=False,
+        )
+    h.close()
+
+
+@app.command()
+def approve(invoice_id: int) -> None:
+    """Accept a marked invoice; its IBAN counts as known from now on."""
+    from .history import History
+
+    h = History()
+    found = h.approve(invoice_id)
+    h.close()
+    console.print(f"#{invoice_id} approved" if found else f"no invoice #{invoice_id}")
+    if not found:
+        raise typer.Exit(1)
+
+
 def main() -> None:
     app()
