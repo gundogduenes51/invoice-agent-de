@@ -19,7 +19,6 @@ DEFAULT_PATH = Path(__file__).resolve().parents[2] / "data" / "history.db"
 Kind = Literal["duplicate", "review"]
 
 
-# TODO(Enes)
 def compare_invoices(new: Invoice, old: Invoice) -> Kind | None:
     """Is `new` the same invoice as `old`? Both are already from the same seller.
 
@@ -33,7 +32,18 @@ def compare_invoices(new: Invoice, old: Invoice) -> Kind | None:
 
     Use same_number(new, old) for the number. It ignores spaces, dashes and case.
     """
-    raise NotImplementedError
+    if same_number(new, old) and new.gross_total == old.gross_total:
+        return "duplicate"
+    if same_number(new, old):
+        return "review"
+    if (
+        new.gross_total == old.gross_total
+        and new.issue_date is not None
+        and new.gross_total is not None
+        and new.issue_date == old.issue_date
+    ):
+        return "review"
+    return None
 
 
 def _key(value: str | None) -> str:

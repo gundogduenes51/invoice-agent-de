@@ -96,6 +96,22 @@ On the 211 different PDFs of the sample corpus (`scripts/check_router.py`): 174 
 - Only number, gross total and IBAN are compared, by searching the page text without a model. Other differences between XML and page stay unnoticed. The IBAN is included because a different one on the page can be a sign of fraud.
 - ZUGFeRD 1.0 files are read too, although only version 2.0.1 and later counts as an e-invoice.
 
+## Duplicates and changed bank accounts
+
+Processed invoices are kept in a local SQLite file (`history.py`, never committed). A new invoice is compared with earlier ones from the same seller (VAT ID, or the name if one is missing):
+
+| New invoice | Result |
+|---|---|
+| Same PDF file, or same number and same gross total | duplicate |
+| Same number, other gross total | needs review |
+| Other number, same gross total and same date | needs review |
+| Other number, same gross total, other date (rent, subscription) | fine |
+| Known seller, IBAN not seen before | needs review |
+
+- The new IBAN of a marked invoice stays unknown until a human runs `invoice-agent approve <id>`. Otherwise a second fake invoice would pass.
+- Same amount alone is not enough: in the sample data this would mark 29 pairs of different invoices, together with the date it marks none.
+- **Not measured on real data.** The sample invoices reuse the same numbers and VAT IDs for different companies, so these rules are only covered by unit tests.
+
 ## Dataset
 
 Public ZUGFeRD sample corpora (Apache-2.0): [ZUGFeRD/corpus](https://github.com/ZUGFeRD/corpus),
