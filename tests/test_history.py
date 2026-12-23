@@ -22,7 +22,7 @@ def inv(number="RE-100", gross="500.00", day=date(2026, 3, 5), iban=A, **kw):
     )
 
 
-# ---- compare_invoices (Enes)
+# ---- compare_invoices
 
 
 def test_compare_same_number_and_amount_is_a_duplicate():

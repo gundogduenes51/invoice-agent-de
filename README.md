@@ -4,7 +4,7 @@ Document agent for German invoices: extracts EN 16931 fields from PDF invoices,
 checks them with deterministic rules and is evaluated against the XML embedded
 in real ZUGFeRD / Factur-X invoices.
 
-> Work in progress: the full pipeline runs from one command; CI, MCP server and API are next.
+> Work in progress: the full pipeline runs from one command and CI runs the tests; MCP server and API are next.
 
 ## One command
 

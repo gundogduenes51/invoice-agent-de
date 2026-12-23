@@ -1,7 +1,7 @@
 [project]
 name = "invoice-agent-de"
 version = "0.1.0"
-description = "Add your description here"
+description = "Document agent for German invoices with deterministic checks, evaluated on ZUGFeRD data"
 readme = "README.md"
 authors = [
     { name = "gundogduenes51", email = "272014177+gundogduenes51@users.noreply.github.com" }

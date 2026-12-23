@@ -71,7 +71,7 @@ def test_printed_bad_iban_is_not_an_alarm():
     assert len(repair_alarms(cut, PAGE + "\nIBAN DE12 1234 5678 9012 3456 78")) == 1
 
 
-# ---- accept_repair (Enes) -----------------------------------------------------
+# ---- accept_repair -----------------------------------------------------------
 
 
 def test_accept_good_repair():
