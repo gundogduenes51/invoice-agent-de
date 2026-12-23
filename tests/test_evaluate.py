@@ -118,3 +118,14 @@ def test_strict_mode_turns_off_later_rules():
         )
         == "wrong"
     )
+
+
+def test_amount_conversion_ignores_a_unit_but_never_a_sign():
+    from invoice_agent_de.extract import _dec
+
+    assert _dec("2 Stk") == Decimal(2)
+    assert _dec("4,5 Std.") == Decimal("4.5")
+    assert _dec("1.234,50 EUR") == Decimal("1234.50")
+    assert _dec("-7.90") == Decimal("-7.90")
+    assert _dec("0,23-") is None
+    assert _dec("3 x 2") is None

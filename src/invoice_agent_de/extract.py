@@ -119,6 +119,9 @@ def _dec(v: str | None) -> Decimal | None:
     s = v.strip().replace(" ", "").replace("\u00a0", "")
     for sym in ("EUR", "€", "%"):
         s = s.replace(sym, "")
+    # "2 Stk" or "4,5 Std.": the number is right, only the unit does not belong here.
+    if m := re.fullmatch(r"([+-]?[0-9][0-9.,]*?)[A-Za-zÄÖÜäöüß²³]+\.?", s):
+        s = m.group(1)
     # Tolerate German formatting if the model ignored the instruction.
     if "," in s and "." in s:
         s = (
@@ -185,8 +188,16 @@ PRICES = {
 ALIASES = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5"}
 
 
-def _page_block(text: str) -> str:
+def page_prompt(text: str) -> str:
     return f"<invoice_text>\n{compact(text)}\n</invoice_text>"
+
+
+def repair_prompt(text: str, previous: Invoice, alarms: list[str]) -> str:
+    return REPAIR_PROMPT.format(
+        page=page_prompt(text),
+        previous=previous.model_dump_json(indent=1),
+        alarms="\n".join(f"- {a}" for a in alarms),
+    )
 
 
 class ClaudeExtractor:
@@ -215,17 +226,11 @@ class ClaudeExtractor:
         return self.client.messages.parse(**kwargs)
 
     def extract(self, text: str) -> Extraction:
-        return self._run(_page_block(text))
+        return self._run(page_prompt(text))
 
     def repair(self, text: str, previous: Invoice, alarms: list[str]) -> Extraction:
         """Second look: the page again, the earlier answer and the failed checks."""
-        return self._run(
-            REPAIR_PROMPT.format(
-                page=_page_block(text),
-                previous=previous.model_dump_json(indent=1),
-                alarms="\n".join(f"- {a}" for a in alarms),
-            )
-        )
+        return self._run(repair_prompt(text, previous, alarms))
 
     def _run(self, prompt: str) -> Extraction:
         start = time.perf_counter()

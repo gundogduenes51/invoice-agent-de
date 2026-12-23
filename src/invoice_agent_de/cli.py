@@ -13,6 +13,17 @@ app = typer.Typer(
 console = Console()
 
 
+def make_extractor(model: str, effort: str):
+    """Claude for "haiku", "sonnet" or a claude-* id; every other name is Ollama."""
+    if model in ("haiku", "sonnet") or model.startswith("claude-"):
+        from .extract import ClaudeExtractor
+
+        return ClaudeExtractor(model, effort=effort)
+    from .local import OllamaExtractor
+
+    return OllamaExtractor(model)
+
+
 def _pct(v: float | None) -> str:
     return "-" if v is None else f"{100 * v:.1f}%"
 
@@ -70,7 +81,7 @@ def print_report(s: dict) -> None:
 @app.command()
 def eval(
     model: str = typer.Option(
-        ..., help="haiku, sonnet, a Claude model id, or 'gold' (harness sanity check)"
+        ..., help="haiku, sonnet, granite, qwen, a model id, or 'gold' (harness check)"
     ),
     limit: int = typer.Option(
         None, help="Only the first N invoices of the fixed sample order"
@@ -91,9 +102,7 @@ def eval(
     if model == "gold":
         extractor = GoldExtractor()
     else:
-        from .extract import ClaudeExtractor
-
-        extractor = ClaudeExtractor(model, effort=effort)
+        extractor = make_extractor(model, effort)
     name = (
         run_name
         or f"{extractor.name.replace('@', '_')}{'_unique' if unique else ''}{f'_n{limit}' if limit else ''}"
@@ -118,15 +127,16 @@ def show(
 @app.command()
 def repair(
     run_dir: Path,
-    model: str = typer.Option("haiku", help="haiku, sonnet or a Claude model id"),
+    model: str = typer.Option(
+        "haiku", help="haiku, sonnet, granite, qwen or a model id"
+    ),
     effort: str = typer.Option("medium", help="Claude effort: low, medium, high"),
 ) -> None:
     """Send the invoices of a run that failed a check back to the model."""
-    from .extract import ClaudeExtractor
     from .runner import repair_run, report
 
     load_dotenv()
-    out_dir, rows = repair_run(ClaudeExtractor(model, effort=effort), run_dir)
+    out_dir, rows = repair_run(make_extractor(model, effort), run_dir)
     for r in rows:
         console.print(
             f"{r['status']:<12} rounds={r['rounds']} fixed={r['fixed']} "
@@ -146,14 +156,16 @@ def repair(
 @app.command()
 def extract(
     pdf: Path,
-    model: str = typer.Option("haiku", help="haiku, sonnet or a Claude model id"),
+    model: str = typer.Option(
+        "haiku", help="haiku, sonnet, granite, qwen or a model id"
+    ),
     effort: str = typer.Option("medium", help="Claude effort: low, medium, high"),
     show_text: bool = typer.Option(
         False, "--show-text", help="Also print the text sent to the model"
     ),
 ) -> None:
     """Extract one PDF with the LLM (the embedded XML is never used)."""
-    from .extract import ClaudeExtractor, compact
+    from .extract import compact
     from .ingest import pdf_text
 
     load_dotenv()
@@ -161,7 +173,7 @@ def extract(
     if show_text:
         console.rule("text sent to the model")
         console.print(compact(text), markup=False, highlight=False)
-    ex = ClaudeExtractor(model, effort=effort).extract(text)
+    ex = make_extractor(model, effort).extract(text)
     console.rule("model output")
     console.print_json(ex.invoice.model_dump_json())
     u = ex.usage

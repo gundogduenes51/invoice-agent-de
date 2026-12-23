@@ -115,6 +115,8 @@ def run(
                 "id": row["id"],
                 "content_key": row["content_key"],
                 "prediction": json.loads(ex.invoice.model_dump_json()),
+                # The untouched model answer, to tell reading from conversion errors.
+                "raw": ex.raw.model_dump() if ex.raw else None,
                 "usage": asdict(ex.usage),
                 "error": ex.error,
             }
