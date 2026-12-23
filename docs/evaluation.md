@@ -20,6 +20,27 @@ One PDF per distinct invoice, 15 header fields, same instructions and schema, fi
 
 **Four labels were corrected after earlier runs.** In 4 PDFs (3 invoices) the XML shows other dates or amounts than the page, so the models were punished for reading correctly. They were found by one rule on all 190 labels (is the date or total printed on the page?), checked by hand and changed only in the corrected score. The older tables below were made before this. Rescored on all 190 invoices, the corrected header accuracy is 97.1% for Haiku (97.6% with repair), 95.2% for Qwen and 93.4% for Granite. The older tables also count 72 distinct invoices instead of 70, because two were spelled differently in the XML.
 
+## Held-out test: 40 new invoices (2026-12-23)
+
+Source: [normapi-com/xrechnung-zugferd-examples](https://github.com/normapi-com/xrechnung-zugferd-examples) (CC0, commit `9adfa51`), 40 different cases such as small business without VAT, reverse charge, credit notes, final invoices and one invoice with 45 lines. The system was frozen before the run (commit `518c53e`), the labels were checked against the pages before any model ran, and no label was changed. One run per model, first read without repair. Strict / corrected score.
+
+| Model | Header field acc. | All header right | Line recall | Line field acc. | Latency p50 | Alarms |
+|---|---|---|---|---|---|---|
+| Claude Sonnet 5.5 | 99.0% / 99.8% | 85.0% / 95.0% | 100.0% | 87.0% / 98.4% | 2.6 s | 0 |
+| Claude Haiku 5.5 | 99.0% / 99.8% | 85.0% / 95.0% | 100.0% | 86.2% / 97.6% | 3.5 s | 0 |
+| Qwen3.5 4B (local) | 97.5% / 98.3% | 62.5% / 72.5% | 100.0% | 82.6% / 85.3% | 5.0 s | 3 |
+| Granite 4.2 8B (local) | 91.7% / 92.4% | 25.0% / 27.5% | 100.0% | 83.4% / 92.8% | 7.0 s | 14 |
+
+**Read with care.** All 40 come from one generator with one clean layout and invented companies. They are easier than the first set, so this shows that the prompt is not tied to the old samples, not that real mail reaches 99.8%.
+
+What it found, not fixed at the time of this run:
+- **Customer IBAN taken for the seller's.** On a SEPA direct debit the page shows the account that is charged. All four models returned it as the seller's IBAN. No check can see this, because the IBAN is valid and printed on the page. Values where the label is empty are not part of the accuracy score, so this error does not lower it.
+- **Credit notes have the same problem in the pipeline.** The IBAN is the customer's account for the refund, but the history compares it with the seller's known accounts and asks for a review.
+- **Local models mix up the two VAT IDs.** Qwen returned a wrong seller VAT ID on 6 invoices and Granite on 8. The format check passes, because the other VAT ID is valid too.
+- Most line errors are the unit code. "pauschal" (LS) is missing in the unit table.
+
+The full pipeline (`process`) read all 40 from the XML without a model: 35 ok, 5 review. Two of the five are the credit notes above. The other three are fictional companies that share a VAT ID.
+
 ## Earlier results (first run, 2026-12-22)
 
 Same prompt and schema for both models, effort `medium`, layout text with compacted whitespace.

@@ -43,6 +43,17 @@ First read without repair, on the same 70 distinct invoices, 15 header fields ea
 
 These scores use labels corrected where the XML and the page disagree. Without any correction all models score about 4 points lower on header fields. Both scores, all rules and the dataset: [docs/evaluation.md](docs/evaluation.md).
 
+**Held-out test.** The prompt and rules were developed on the invoices above. So I ran the unchanged system once on [40 other German invoices](https://github.com/normapi-com/xrechnung-zugferd-examples) it had never seen:
+
+| Model | Header fields right | Line fields right |
+|---|---|---|
+| Claude Sonnet 5.5 | 99.8% | 98.4% |
+| Claude Haiku 5.5 | 99.8% | 97.6% |
+| Qwen3.5 4B, local | 98.3% | 85.3% |
+| Granite 4.2 8B, local | 92.4% | 92.8% |
+
+These invoices are cleaner and share one layout, so the higher scores do not mean the system got better. The test also found a real error: on direct debits, all four models took the customer's IBAN for the seller's. [Details](docs/evaluation.md#held-out-test-40-new-invoices-2026-12-23).
+
 ## Try it
 
 You need [uv](https://docs.astral.sh/uv/) and git. The sample invoices are about 225 MB.
