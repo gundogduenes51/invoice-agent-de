@@ -25,6 +25,58 @@ class NoEmbeddedXML(Exception):
     pass
 
 
+# Sample PDFs whose XML shows other dates or amounts than the page. The model only sees
+# the page, so these labels were read from the page by hand (corrected score only).
+# Found by one rule on all 190 labels: is the date or total printed on the page?
+# Key: invoice number and the gross total in the XML. Lines: position -> fields.
+PAGE_LABELS: dict[tuple[str, str], dict] = {
+    ("RE-20150613/503", "571.04"): {
+        "net_total": "358.00",
+        "vat_total": "48.82",
+        "gross_total": "406.82",
+        "amount_due": "406.82",
+        "lines": {
+            1: {"quantity": "200", "net_amount": "158.00"},
+            2: {"quantity": "400", "net_amount": "40.00"},
+        },
+    },
+    # The XML says 2014. Two layouts.
+    ("RE-20151008/504", "571.04"): {
+        "issue_date": "2015-10-08",
+        "due_date": "2015-10-29",
+    },
+    # The page rounds the VAT of goods and shipping separately: 152.83 + 0.95.
+    ("RE1001", "963.11"): {
+        "vat_total": "153.78",
+        "gross_total": "963.12",
+        "amount_due": "963.12",
+    },
+}
+
+
+def use_page_label(inv: Invoice) -> bool:
+    """Replace the values that differ from the page. Returns True if it did."""
+    label = PAGE_LABELS.get((inv.invoice_number or "", str(inv.gross_total)))
+    if label is None:
+        return False
+    for field, value in label.items():
+        if field.endswith("_date"):
+            setattr(inv, field, date.fromisoformat(value))
+        elif field != "lines":
+            setattr(inv, field, Decimal(value))
+    for position, fields in label.get("lines", {}).items():
+        for field, value in fields.items():
+            setattr(inv.lines[position], field, Decimal(value))
+    return True
+
+
+def content_key(inv: Invoice) -> str:
+    """Same for one invoice in several layouts. Without the seller, because the
+    samples spell it differently ("Test Company" / "Test company")."""
+    number = re.sub(r"\W", "", (inv.invoice_number or "").lower())
+    return f"{number}|{inv.gross_total}"
+
+
 def _xp(path: str) -> str:
     """'A/B' -> './*[local-name()="A"]/*[local-name()="B"]'; a leading '//' searches descendants."""
     prefix = ".//" if path.startswith("//") else "./"

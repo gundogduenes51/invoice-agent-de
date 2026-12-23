@@ -89,7 +89,7 @@ def eval(
     ),
     effort: str = typer.Option("medium", help="Claude effort: low, medium, high"),
     unique: bool = typer.Option(
-        False, help="One PDF per distinct invoice (72 instead of 190)"
+        False, help="One PDF per distinct invoice (70 instead of 190)"
     ),
     workers: int = typer.Option(4, help="Parallel requests"),
     run_name: str = typer.Option(

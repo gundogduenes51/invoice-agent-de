@@ -138,6 +138,8 @@ def report(run_dir: Path, dataset: Path = DATASET, strict: bool = False) -> dict
         .splitlines()
         if line
     ]
+    # From the manifest, not from the saved answer: the key was corrected later.
+    keys = {r["id"]: r["content_key"] for r in load_manifest(dataset)}
     header = defaultdict(Counter)
     lines = defaultdict(Counter)
     doc_all_correct = []
@@ -166,7 +168,7 @@ def report(run_dir: Path, dataset: Path = DATASET, strict: bool = False) -> dict
             if o not in ("absent", "unverifiable", "hallucinated")
         ]
         if scored:
-            group_scores[p["content_key"]].append(
+            group_scores[keys[p["id"]]].append(
                 sum(o == "correct" for o in scored) / len(scored)
             )
 

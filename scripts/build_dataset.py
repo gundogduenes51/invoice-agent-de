@@ -18,7 +18,13 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from invoice_agent_de.gold import NoEmbeddedXML, extract_xml, parse_cii
+from invoice_agent_de.gold import (
+    NoEmbeddedXML,
+    content_key,
+    extract_xml,
+    parse_cii,
+    use_page_label,
+)
 from invoice_agent_de.ingest import pdf_text, sha256
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -92,6 +98,8 @@ def main() -> int:
         try:
             corrections: list[str] = []
             gold = parse_cii(xml, corrections)
+            if use_page_label(gold):
+                corrections.append("page_differs_from_xml")
         except Exception as exc:  # noqa: BLE001
             stats["xml_parse_error"] += 1
             print(f"skip (xml parse): {path.relative_to(RAW)} [{exc}]", file=sys.stderr)
@@ -151,7 +159,7 @@ def main() -> int:
                 "flags": flags,
                 "excluded": excluded,
                 # Same invoice rendered with different layouts shares this key.
-                "content_key": f"{gold.seller_name}|{gold.invoice_number}|{gold.gross_total}",
+                "content_key": content_key(gold),
             }
         )
         if excluded:

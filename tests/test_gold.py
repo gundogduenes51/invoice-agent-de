@@ -95,3 +95,38 @@ def test_xxe_is_not_resolved():
  xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100">
 <rsm:ExchangedDocument><ram:ID>&x;</ram:ID></rsm:ExchangedDocument></rsm:CrossIndustryInvoice>"""
     assert "fonts" not in (parse_cii(evil).invoice_number or "")
+
+
+def test_page_label_replaces_only_the_known_invoice():
+    from decimal import Decimal
+
+    from invoice_agent_de.gold import use_page_label
+    from invoice_agent_de.schema import Invoice, LineItem
+
+    def inv(number):
+        return Invoice(
+            invoice_number=number,
+            gross_total=Decimal("571.04"),
+            lines=[LineItem(name=n) for n in "abc"],
+        )
+
+    known, other = inv("RE-20150613/503"), inv("RE-1")
+    assert use_page_label(known) and not use_page_label(other)
+    assert known.gross_total == Decimal("406.82")
+    assert known.net_total + known.vat_total == known.gross_total
+    assert known.lines[1].net_amount == Decimal("158.00")
+    assert other == inv("RE-1")
+    dated = inv("RE-20151008/504")
+    assert use_page_label(dated) and str(dated.issue_date) == "2015-10-08"
+
+
+def test_content_key_ignores_spelling():
+    from invoice_agent_de.gold import content_key
+    from invoice_agent_de.schema import Invoice
+
+    def key(number, gross, seller):
+        inv = Invoice(invoice_number=number, gross_total=gross, seller_name=seller)
+        return content_key(inv)
+
+    assert key("RE-1", "1.00", "Test Company") == key("re 1", "1.00", "Test company")
+    assert key("RE-1", "1.00", "A") != key("RE-1", "-1.00", "A")

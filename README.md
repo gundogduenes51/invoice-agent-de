@@ -4,7 +4,7 @@ Document agent for German invoices: extracts EN 16931 fields from PDF invoices,
 checks them with deterministic rules and is evaluated against the XML embedded
 in real ZUGFeRD / Factur-X invoices.
 
-> Work in progress: the full pipeline runs from one command and CI runs the tests; an HTTP API is next.
+> Work in progress: the full pipeline runs from one command and CI runs the tests; the README is being shortened next.
 
 ## One command
 
@@ -22,7 +22,25 @@ uv run invoice-agent process rechnung.pdf --model qwen   # local model, nothing 
 
 `ok` means that no check failed. It does not prove that every value was read correctly.
 
-## Results (first run, 2026-12-22)
+## Results: four models on the same 70 invoices (2026-12-23)
+
+One PDF per distinct invoice, 15 header fields, same instructions and schema, first read without repair. Strict / corrected score, explained below.
+
+| Model | Header field acc. | All header right | Line recall | Line field acc. | Latency p50 | API cost / 1000 |
+|---|---|---|---|---|---|---|
+| Claude Sonnet 5.5 | 93.6% / 97.5% | 42.9% / 58.6% | 95.0% | 83.2% / 91.3% | 2.5 s | $12.22 |
+| Claude Haiku 5.5 | 92.6% / 96.5% | 35.7% / 51.4% | 94.0% | 83.1% / 90.9% | 4.5 s | $0.94 |
+| Qwen3.5 4B (local) | 91.1% / 95.1% | 20.0% / 31.4% | 99.5% | 82.6% / 89.7% | 5.3 s | none |
+| Granite 4.2 8B (local) | 88.9% / 93.0% | 17.1% / 28.6% | 100.0% | 80.2% / 90.8% | 7.8 s | none |
+
+- **Sonnet's lead over Haiku is one field.** Without the buyer name both get 779 of 799 header values right. Haiku misses the buyer name on 10 invoices, all from the sample files of one project (Mustang).
+- Sonnet costs 13 times more, so Haiku stays the default. The header gap is 1.0 point (95% interval over invoices: 0.1 to 1.8). The invoices come from few generators, so the real uncertainty is larger.
+- Qwen was the best local model: 2.4 points behind Sonnet, and no invoice data leaves the machine.
+- One run per model. `scripts/compare_models.py` rebuilds this table from saved answers.
+
+**Four labels were corrected after earlier runs.** In 4 PDFs (3 invoices) the XML shows other dates or amounts than the page, so the models were punished for reading correctly. They were found by one rule on all 190 labels (is the date or total printed on the page?), checked by hand and changed only in the corrected score. The older tables below were made before this. Rescored on all 190 invoices, the corrected header accuracy is 97.1% for Haiku (97.6% with repair), 95.2% for Qwen and 93.4% for Granite. The older tables also count 72 distinct invoices instead of 70, because two were spelled differently in the XML.
+
+## Earlier results (first run, 2026-12-22)
 
 Same prompt and schema for both models, effort `medium`, layout text with compacted whitespace.
 
@@ -78,8 +96,7 @@ On the original 13 fields the new run scores 97.2% (before: 97.0%). `allowance_t
 The model ranking does not change between the two modes.
 
 Takeaways so far:
-- Sonnet costs ~13x more than Haiku and is not better on this task: +1.1 points on header fields, -2.1 on line fields. Haiku is the default.
-- The remaining errors are mostly sign conventions on credit notes and corrections, hierarchical sub-invoice lines (EXTENDED profile) merged into their parent, and which date is the due date when a cash discount date is also printed. Deterministic validators should catch part of this; that is the next step.
+- The remaining errors are mostly sign conventions on credit notes and corrections, hierarchical sub-invoice lines (EXTENDED profile) merged into their parent, and which date is the due date when a cash discount date is also printed. The checks and the repair loop catch part of this.
 - "All header fields right" is the strict per-invoice number: one wrong field fails the invoice.
 
 ### How the comparison stays fair
@@ -174,14 +191,14 @@ The embedded XML is the gold label; the model only sees the visible PDF text.
 | Identical XML removed | 2 |
 | Excluded: XML describes a different invoice than the visible page | 7 |
 | **Invoices kept** | **190** |
-| Distinct invoice contents (same invoice, different layout) | 72 |
+| Distinct invoices (the same invoice can have several layouts) | 70 |
 | Distinct sellers | 30 |
 | Line items | 515 |
 
 All 190 gold labels satisfy net + VAT = gross.
 
 Caveat: these are sample invoices from a few generators, so layouts and sellers
-repeat. Results will be reported per PDF and per distinct invoice content.
+repeat. That is why the main table uses one PDF per distinct invoice.
 
 ```bash
 uv run python scripts/fetch_data.py
