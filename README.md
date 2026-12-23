@@ -76,6 +76,26 @@ The gold label comes from the embedded XML, but sample XML and visible page do n
 - 18 PDFs share their visible text with another PDF whose XML has a different profile (e.g. MINIMUM vs. EN16931); profiles without lines are excluded from line precision.
 - A gold-oracle run (gold compared to itself) scores 100% on every metric and guards the harness.
 
+## Router: XML first, model only when needed
+
+`invoice-agent route <pdf>` decides where the data comes from:
+
+| PDF | Source |
+|---|---|
+| XML agrees with the page | XML, no model call |
+| XML number or gross total is not on the page | XML, marked "needs review" |
+| XML has no lines, or no number or total | model reads the page |
+| No XML, or it cannot be read | model reads the page |
+
+Why the XML wins a conflict: for hybrid invoices the structured part is the leading one ([BMF letter of 15 October 2024](https://lstn.niedersachsen.de/download/214737), margin no. 31). The same letter (no. 30) does not accept the MINIMUM and BASIC-WL profiles as e-invoices. Later changes to this letter were not checked, and this is not legal advice.
+
+On the 211 different PDFs of the sample corpus (`scripts/check_router.py`): 174 use the XML, 9 use it with a review flag, 27 need the model (16 without lines, 11 without XML) and 1 file is damaged. In one flagged invoice the XML says 571.04 EUR and the page 406.82 EUR.
+
+- This is not an accuracy score: the gold labels come from the same XML.
+- The corpus is a ZUGFeRD collection, so the share of invoices without a model call will be lower on real mail.
+- Only number and gross total are compared. Other differences between XML and page stay unnoticed.
+- ZUGFeRD 1.0 files are read too, although only version 2.0.1 and later counts as an e-invoice.
+
 ## Dataset
 
 Public ZUGFeRD sample corpora (Apache-2.0): [ZUGFeRD/corpus](https://github.com/ZUGFeRD/corpus),

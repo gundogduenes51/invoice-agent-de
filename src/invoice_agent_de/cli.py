@@ -192,5 +192,16 @@ def gold(pdf: Path) -> None:
     console.print_json(gold_from_pdf(pdf.read_bytes()).model_dump_json())
 
 
+@app.command()
+def route(pdf: Path) -> None:
+    """Show whether a PDF is read from its embedded XML or needs the model."""
+    from .router import route_pdf
+
+    r, _page = route_pdf(pdf)
+    console.print(f"source: {r.source}" + (f" ({r.reason})" if r.reason else ""))
+    for c in r.conflicts:
+        console.print(f"needs review: {c}", markup=False)
+
+
 def main() -> None:
     app()
