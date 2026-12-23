@@ -25,6 +25,7 @@ Rules:
 - Copy identifiers (invoice number, VAT ID, IBAN) exactly as printed, without inventing characters.
 - Amounts: plain decimal with a dot, no thousands separator, no currency sign ("1.234,50 EUR" -> "1234.50"). Credit notes keep the sign printed on the document.
 - Dates: ISO format YYYY-MM-DD.
+- allowance_total and charge_total are the document level discounts (Abschläge, Rabatte) and charges (Zuschläge, Versandkosten) that lead from the sum of the lines to net_total. Give each as a positive number even if a discount is printed with a minus. Leave out discounts already inside a line amount and cash discount (Skonto); null if there are none.
 - vat_total is the total VAT of the invoice, not one VAT category.
 - seller_vat_id is the USt-IdNr (e.g. DE123456789), not the Steuernummer.
 - type_code: 380 for an invoice, 381 for a credit note (Gutschrift), 384 for a corrected invoice; otherwise the UNTDID 1001 code that fits.
@@ -51,6 +52,12 @@ class ExtractedInvoice(BaseModel):
     seller_vat_id: str | None
     buyer_name: str | None
     iban: str | None
+    allowance_total: str | None = Field(
+        description="Sum of document level discounts, null if none"
+    )
+    charge_total: str | None = Field(
+        description="Sum of document level charges, null if none"
+    )
     net_total: str | None = Field(description="Total without VAT")
     vat_total: str | None = Field(description="Total VAT amount")
     gross_total: str | None = Field(description="Total including VAT")
@@ -131,6 +138,8 @@ def to_invoice(x: ExtractedInvoice) -> Invoice:
         seller_vat_id=x.seller_vat_id,
         buyer_name=x.buyer_name,
         iban=x.iban.replace(" ", "").upper() if x.iban else None,
+        allowance_total=_dec(x.allowance_total) or None,
+        charge_total=_dec(x.charge_total) or None,
         net_total=_dec(x.net_total),
         vat_total=_dec(x.vat_total),
         gross_total=_dec(x.gross_total),

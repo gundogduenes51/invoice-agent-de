@@ -220,6 +220,8 @@ def parse_cii(
         seller_vat_id=vat_id,
         buyer_name=_text(buyer, "Name"),
         iban=iban.replace(" ", "").upper() if iban else None,
+        allowance_total=_dec(_text(totals, "AllowanceTotalAmount")) or None,
+        charge_total=_dec(_text(totals, "ChargeTotalAmount")) or None,
         net_total=_dec(_text(totals, "TaxBasisTotalAmount")),
         vat_total=vat_total,
         gross_total=_dec(_text(totals, "GrandTotalAmount")),

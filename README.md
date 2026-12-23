@@ -16,6 +16,17 @@ Same prompt and schema for both models, effort `medium`, layout text with compac
 | Claude Haiku 5.5 | 72 distinct | 95.3% | 51.4% | 96.5% | 92.8% | 4.7 s | $0.88 |
 | Claude Sonnet 5.5 | 72 distinct | 96.4% | 55.6% | 95.0% | 90.7% | 2.8 s | $11.35 |
 
+The table above uses the first schema (13 header fields), so both models are compared under the same conditions.
+
+**With document level discounts and charges (15 header fields, Haiku).** `allowance_total` (BT-107) and `charge_total` (BT-108) were added because the rule "sum of lines = net total" is wrong without them: it raised 42 false alarms on the gold labels, now 4 (all EXTENDED sub-invoice lines).
+
+| Model | Invoices | Header field acc. strict / corrected | All header right strict / corrected | Line recall | Line field acc. strict / corrected | Latency p50 | Cost / 1000 |
+|---|---|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 190 | 94.2% / 96.7% | 36.3% / 61.1% | 97.6% | 85.6% / 94.3% | 4.2 s | $0.90 |
+| Claude Haiku 5.5 | 72 distinct | 92.5% / 95.4% | 36.1% / 50.0% | 94.1% | 83.0% / 90.7% | 4.5 s | $0.94 |
+
+On the original 13 fields the new run scores 97.2% (before: 97.0%). `allowance_total` itself is only 62.2% correct: 13 of its 14 errors are the same corrected invoice in 13 layouts, where the prompt's "always positive" instruction loses the minus sign. `check_lines_sum` flags all 14.
+
 **Strict vs. corrected score.** Some of the fairness rules below were added after looking at the first model results. To keep that visible, every run is also scored in strict mode (`invoice-agent show <run> --strict`): uncorrected gold straight from the XML, and only the comparison rules fixed before any model ran (amount tolerance, ID whitespace, 90% name similarity, line matching).
 
 | Model | Invoices | Header field acc. strict / corrected | All header right strict / corrected | Line precision strict / corrected | Line field acc. strict / corrected |
@@ -29,7 +40,7 @@ The model ranking does not change between the two modes.
 Takeaways so far:
 - Sonnet costs ~13x more than Haiku and is not better on this task: +1.1 points on header fields, -2.1 on line fields. Haiku is the default.
 - The remaining errors are mostly sign conventions on credit notes and corrections, hierarchical sub-invoice lines (EXTENDED profile) merged into their parent, and which date is the due date when a cash discount date is also printed. Deterministic validators should catch part of this; that is the next step.
-- "All header fields right" is the strict per-invoice number: one wrong field out of 13 fails the invoice.
+- "All header fields right" is the strict per-invoice number: one wrong field fails the invoice.
 
 ### How the comparison stays fair
 

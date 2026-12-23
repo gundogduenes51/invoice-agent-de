@@ -64,6 +64,8 @@ def test_to_invoice_converts_types():
         seller_vat_id=None,
         buyer_name="B",
         iban="de89 3704 0044 0532 0130 00",
+        allowance_total=None,
+        charge_total="0.00",
         net_total="250.00",
         vat_total="47.50",
         gross_total="297.50",

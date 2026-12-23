@@ -49,6 +49,13 @@ class Invoice(BaseModel):
         None, description="BT-84 Payment account identifier (IBAN)"
     )
 
+    # None when there is none (0.00 counts as none). Positive numbers on a normal invoice.
+    allowance_total: Decimal | None = Field(
+        None, description="BT-107 Sum of document level discounts"
+    )
+    charge_total: Decimal | None = Field(
+        None, description="BT-108 Sum of document level charges"
+    )
     net_total: Decimal | None = Field(
         None, description="BT-109 Invoice total amount without VAT"
     )

@@ -92,6 +92,14 @@ def test_lines_sum_ok():
     )
 
 
+def test_lines_sum_with_discount_and_charge():
+    # Real sample invoice EN16931_Rabatte.pdf: 202.70 - 14.73 + 5.80 = 193.77
+    lines = [line("10.00"), line("27.50"), line("109.80"), line("55.40")]
+    totals = {"net_total": D("193.77"), "charge_total": D("5.80"), "lines": lines}
+    assert check_lines_sum(inv(allowance_total=D("14.73"), **totals)) is None
+    assert check_lines_sum(inv(**totals)) is not None  # the discount was missed
+
+
 def test_lines_sum_wrong():
     msg = check_lines_sum(
         inv(net_total=D("437.00"), lines=[line("198.00"), line("275.00")])

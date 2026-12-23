@@ -21,7 +21,14 @@ from difflib import SequenceMatcher
 
 from .schema import HEADER_FIELDS, Invoice, LineItem
 
-AMOUNT_FIELDS = {"net_total", "vat_total", "gross_total", "amount_due"}
+AMOUNT_FIELDS = {
+    "allowance_total",
+    "charge_total",
+    "net_total",
+    "vat_total",
+    "gross_total",
+    "amount_due",
+}
 ID_FIELDS = {"invoice_number", "seller_vat_id", "iban"}
 NAME_FIELDS = {"seller_name", "buyer_name"}
 LINE_FIELDS = (

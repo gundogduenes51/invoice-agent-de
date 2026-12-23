@@ -34,24 +34,29 @@ def check_totals(inv: Invoice) -> str | None:
 
 
 def check_lines_sum(inv: Invoice) -> str | None:
-    """EN 16931 rule BR-CO-10 (simplified): sum of the lines' net_amount = net_total.
+    """EN 16931 rules BR-CO-10 and BR-CO-13:
+    sum of the lines' net_amount - allowance_total + charge_total = net_total.
 
     - If there are no lines, net_total is None, or any line has net_amount None,
       return None.
+    - No allowance or charge on the invoice (None) counts as 0.
     - Compare within TOLERANCE.
-    - Example message: "the lines' net_amount add up to 473.00, but net_total is 437.00"
-    - Open decision (see chat): document level discounts and charges (BT-107,
-      BT-108) are not in the schema yet, so this rule is wrong for 38 of 174
-      gold invoices.
     """
     if not inv.lines or inv.net_total is None:
         return None
     if any(i.net_amount is None for i in inv.lines):
         return None
     lines_total = sum(i.net_amount for i in inv.lines)
-    diff = abs(lines_total - inv.net_total)
+    allowance = inv.allowance_total or Decimal(0)
+    charge = inv.charge_total or Decimal(0)
+    expected = lines_total - allowance + charge
+    diff = abs(expected - inv.net_total)
     if diff > TOLERANCE:
-        return f"the lines' net_amount add up to {lines_total}, but net_total is {inv.net_total}"
+        return (
+            f"the lines' net_amount add up to {lines_total}, "
+            f"minus allowance_total {allowance} plus charge_total {charge} = {expected}, "
+            f"but net_total is {inv.net_total}"
+        )
     return None
 
 
