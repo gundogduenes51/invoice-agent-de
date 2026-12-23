@@ -204,6 +204,41 @@ def route(pdf: Path) -> None:
 
 
 @app.command()
+def process(
+    pdf: Path,
+    model: str = typer.Option(
+        "haiku", help="haiku, sonnet, granite, qwen or a model id"
+    ),
+    effort: str = typer.Option("medium", help="Claude effort: low, medium, high"),
+    save: bool = typer.Option(True, help="Remember the invoice in the history"),
+) -> None:
+    """Read, check and compare one invoice: ok, review or duplicate."""
+    from .history import History
+    from .pipeline import process as run_pipeline
+
+    load_dotenv()
+    h = History()
+    try:
+        r = run_pipeline(pdf, lambda: make_extractor(model, effort), h, save=save)
+    except Exception as exc:
+        console.print(
+            f"ERROR, not processed: {type(exc).__name__}: {exc}", markup=False
+        )
+        raise typer.Exit(1) from exc
+    finally:
+        h.close()
+
+    for n, step in enumerate(r.steps, 1):
+        console.print(f"{n}. {step}", markup=False)
+    if r.invoice != type(r.invoice)():
+        console.print_json(r.invoice.model_dump_json(exclude_none=True))
+    number = f"  (#{r.history_id})" if r.history_id else ""
+    console.print(f"{r.status.upper()}{number}  cost ${r.cost_usd:.5f}", markup=False)
+    for reason in r.reasons:
+        console.print(f"- {reason}", markup=False)
+
+
+@app.command()
 def history() -> None:
     """List the processed invoices and their status."""
     from .history import History

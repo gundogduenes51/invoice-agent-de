@@ -4,7 +4,23 @@ Document agent for German invoices: extracts EN 16931 fields from PDF invoices,
 checks them with deterministic rules and is evaluated against the XML embedded
 in real ZUGFeRD / Factur-X invoices.
 
-> Work in progress: extraction and eval are done; validators, repair loop, local model, API and MCP server are next.
+> Work in progress: the full pipeline runs from one command; CI, MCP server and API are next.
+
+## One command
+
+```
+uv run invoice-agent process rechnung.pdf                # Claude Haiku if a model is needed
+uv run invoice-agent process rechnung.pdf --model qwen   # local model, nothing leaves the machine
+```
+
+1. **Same file?** Seen before: stop, nothing is read or paid again.
+2. **Route:** embedded XML if it is complete, otherwise the model reads the page. A scan without a text layer goes straight to a human.
+3. **Check:** totals, line sum, IBAN checksum, VAT ID format, required values.
+4. **Repair:** only for model answers, at most two more looks. A wrong XML is not repaired, because the error is in the invoice itself.
+5. **Compare** with earlier invoices: duplicates and changed bank accounts.
+6. **Result:** `ok`, `review` with the reasons, or `duplicate`. Nothing is deleted or paid automatically.
+
+`ok` means that no check failed. It does not prove that every value was read correctly.
 
 ## Results (first run, 2026-12-22)
 
