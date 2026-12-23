@@ -27,6 +27,17 @@ The table above uses the first schema (13 header fields), so both models are com
 
 On the original 13 fields the new run scores 97.2% (before: 97.0%). `allowance_total` itself is only 62.2% correct: 13 of its 14 errors are the same corrected invoice in 13 layouts, where the prompt's "always positive" instruction loses the minus sign. `check_lines_sum` flags all 14.
 
+**Repair loop (Haiku, 190 invoices, corrected score).** If a check fails, the model sees the page, its earlier answer and the failed check, at most twice. A new answer is only kept if no alarm is left, every changed amount is printed on the page and no value was removed; otherwise the first answer stays and the invoice is marked `needs_review`.
+
+| | Header field acc. | Per distinct invoice | All header right | Cost / 1000 |
+|---|---|---|---|---|
+| Without repair | 96.7% | 95.2% | 61.1% | $0.90 |
+| With repair | 97.2% | 95.3% | 64.2% | $1.03 |
+
+14 invoices had an alarm: 11 were repaired and 3 marked for review. 12 values became right, 1 became wrong. Two limits:
+- 13 of the 14 are the same corrected invoice in 13 layouts, so this is evidence from 2 distinct invoices, not 14. The repair prompt also hints that signs can be reversed on corrected invoices, written after seeing this error.
+- The wrong repair moved the discount of 0.23 into the charge field. The sum fits and 0.23 is on the page, so all three acceptance rules passed. Arithmetic checks cannot see a value in the wrong field.
+
 **Strict vs. corrected score.** Some of the fairness rules below were added after looking at the first model results. To keep that visible, every run is also scored in strict mode (`invoice-agent show <run> --strict`): uncorrected gold straight from the XML, and only the comparison rules fixed before any model ran (amount tolerance, ID whitespace, 90% name similarity, line matching).
 
 | Model | Invoices | Header field acc. strict / corrected | All header right strict / corrected | Line precision strict / corrected | Line field acc. strict / corrected |

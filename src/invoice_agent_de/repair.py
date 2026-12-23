@@ -82,8 +82,11 @@ def accept_repair(old: Invoice, new: Invoice, page: str) -> bool:
        amount_on_page).
     3. Nothing was removed (removed_values).
     """
-    # TODO(Enes)
-    raise NotImplementedError
+    if repair_alarms(new, page):
+        return False
+    if removed_values(old, new):
+        return False
+    return all(amount_on_page(a, page) for a in changed_amounts(old, new))
 
 
 # ---- The loop ----------------------------------------------------------------
