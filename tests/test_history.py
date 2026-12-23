@@ -62,6 +62,19 @@ def test_compare_missing_values_are_not_equal():
 # ---- seller, IBAN and storage
 
 
+def test_credit_note_iban_is_not_compared(history):
+    history.add(inv(iban=A), "h1", "ok")
+    refund = inv("GS-1", gross="50.00", iban=B, type_code="381")
+    assert history.check(refund) == []
+
+
+def test_credit_note_iban_is_not_learned(history):
+    history.add(inv(iban=A), "h1", "ok")
+    history.add(inv("GS-1", gross="50.00", iban=B, type_code="381"), "h2", "ok")
+    found = history.check(inv("RE-101", gross="70.00", iban=B))
+    assert [f.kind for f in found] == ["review"]
+
+
 def test_seller_is_matched_by_vat_id_then_by_name():
     assert same_seller(inv(seller_name="Mueller"), inv())
     assert not same_seller(inv(seller_vat_id="DE999999999"), inv())

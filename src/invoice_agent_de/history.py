@@ -58,6 +58,11 @@ def same_number(a: Invoice, b: Invoice) -> bool:
     )
 
 
+def iban_is_sellers(inv: Invoice) -> bool:
+    """On a credit note (381) the printed IBAN belongs to the customer."""
+    return inv.type_code != "381"
+
+
 def same_seller(a: Invoice, b: Invoice) -> bool:
     """Compare the VAT ID; the name only counts if one of the VAT IDs is missing."""
     if a.seller_vat_id and b.seller_vat_id:
@@ -120,9 +125,14 @@ class History:
                 )
             # Only accepted invoices count. Otherwise the first fake invoice would
             # teach us the wrong IBAN and the second one would pass.
-            if status == "ok" and old.iban:
+            if status == "ok" and old.iban and iban_is_sellers(old):
                 known_ibans.add(_key(old.iban))
-        if new.iban and known_ibans and _key(new.iban) not in known_ibans:
+        if (
+            new.iban
+            and iban_is_sellers(new)
+            and known_ibans
+            and _key(new.iban) not in known_ibans
+        ):
             findings.append(
                 Finding("review", f"new IBAN {new.iban} for a known seller")
             )
