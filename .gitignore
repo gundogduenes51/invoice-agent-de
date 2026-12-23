@@ -19,3 +19,6 @@ data/inbox/
 *.db
 
 runs/
+
+# Local host configuration, see README for a portable example
+.mcp.json

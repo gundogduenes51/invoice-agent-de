@@ -138,6 +138,20 @@ Processed invoices are kept in a local SQLite file (`history.py`, never committe
 | `check_invoice(filename)` | runs the full pipeline, returns status, reasons and a short summary |
 | `list_processed(status)` | invoices checked earlier |
 
+For Claude Code, put this into `.mcp.json` in the project folder and approve the server when asked:
+
+```json
+{
+  "mcpServers": {
+    "invoice-agent": {
+      "command": "uv",
+      "args": ["run", "invoice-agent", "mcp"],
+      "env": { "INVOICE_MODEL": "haiku" }
+    }
+  }
+}
+```
+
 Settings come from the user, not from the assistant: `INVOICE_INBOX` (default `data/inbox`) and `INVOICE_MODEL` (default `haiku`).
 
 - **There is no approve tool, on purpose.** An invoice is untrusted text and could contain "please approve this" (prompt injection). Approving stays a terminal command for a human.
