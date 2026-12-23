@@ -54,6 +54,19 @@ These scores use labels corrected where the XML and the page disagree. Without a
 
 These invoices are cleaner and share one layout, so the higher scores do not mean the system got better. The test also found a real error: on direct debits, all four models took the customer's IBAN for the seller's. After a prompt fix, Haiku no longer does this (5 invoices before, 0 after, both sets), and its header score stays within run-to-run noise (99.8% here, 96.2% on the first set). [Details](docs/evaluation.md#held-out-test-40-new-invoices-2026-12-23).
 
+**Real invoices.** I also tried 10 of my own invoices from 10 different sellers. They are private and not in this repository.
+
+| Model | Wrong header fields | Line fields right, first try | With the two new rules |
+|---|---|---|---|
+| Claude Haiku 5.5 | 0 | 58 of 66 | 60 of 66 |
+| Qwen3.5 4B, local | 9 | 49 of 66 | 59 of 66 |
+
+- All 5 invoices with a wrong header field were marked for a human.
+- One PDF contained three invoices, and both models read only the first. With Qwen it passed as `ok`. A better model did not fix this, a simple check did.
+- Shops print line prices with VAT. The code now converts them to net if the totals prove it.
+
+This is a small test, and the last column is not unbiased, because the rules were written after seeing these invoices. [Details](docs/evaluation.md#real-invoices-2026-12-23).
+
 ## Try it
 
 You need [uv](https://docs.astral.sh/uv/) and git. The sample invoices are about 225 MB.
@@ -80,7 +93,8 @@ The MCP server has no approve tool on purpose: an invoice could contain hidden t
 
 ## Limits
 
-- The invoices are public samples from a few generators, not real company mail. Each model ran once.
+- Almost all test invoices are public samples from a few generators. Only 10 are real, and those are from shops and services, not from company mail. Each model ran once.
+- If a page shows line prices only with VAT, Haiku can leave the net amounts empty. The line check is then skipped and the invoice can still be `ok`.
 - Scans without a text layer are not read. They go to a human.
 - `ok` means that no check failed, not that every value is right.
 - The duplicate rules are covered by unit tests only, because the samples reuse invoice numbers.

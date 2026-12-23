@@ -58,6 +58,30 @@ Two changes: the prompt now says whose account counts, and the history ignores t
 - The accuracy score does not count a value the model returns where the label is empty. Four of these five errors were already in the first dataset and stayed unnoticed, although the report listed them as "hallucinated".
 - The table of four models above still uses the old prompt, so that all models are compared under the same conditions.
 
+## Real invoices (2026-12-23)
+
+10 private invoices from 10 sellers (online shops, delivery, travel, software). None had usable XML. Only totals are published here.
+
+- 9 invoices are scored. The tenth PDF contains three invoices, so it has no single right answer. The line items of one more invoice are left out, because its discounts can be read in several ways.
+- There is no XML to compare with, so the right values were written from the pages with the help of an AI assistant, before looking at the errors. No second person has checked them.
+- For paid invoices, the amount due may be the total, zero or empty.
+
+| | Qwen3.5 4B, local | Claude Haiku 5.5 |
+|---|---|---|
+| Header fields right (empty where it should be empty counts as right) | 124 of 133 | 133 of 133 |
+| Line fields right, before the new rules | 49 of 66 | 58 of 66 |
+| Line fields right, with the new rules | 59 of 66 | 60 of 66 |
+| Marked for a human, with the new rules | 7 of 10 | 1 of 10 |
+
+What went wrong:
+
+- **Line prices with VAT:** 14 of Qwen's 17 wrong line values were the price with VAT in a net field. Haiku did this on one invoice.
+- **Three invoices in one PDF:** both models read only the first one. Qwen's answer passed every check that existed then.
+- **Qwen only:** IBAN and VAT ID swapped (both format checks caught it), a pack size read as the quantity, a gross total taken as the net total.
+- **Still open:** Qwen read a number in a product name as the quantity, and the invoice was `ok` because the sums still fit. Haiku left the net amounts empty on an invoice that shows only prices with VAT, also `ok`.
+
+The two rules are described in [design.md](design.md#invoices-to-private-customers). They change nothing on the 230 sample invoices and cause no false alarm there.
+
 ## Earlier results (first run, 2026-12-22)
 
 Same prompt and schema for both models, effort `medium`, layout text with compacted whitespace.
