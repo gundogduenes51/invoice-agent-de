@@ -35,7 +35,6 @@ HISTORY = DEFAULT_PATH
 mcp = MCPServer("invoice-agent-de")
 
 
-# TODO
 def safe_path(filename: str, inbox: Path) -> Path | None:
     """Full path of a PDF inside the inbox, or None if the file is not allowed.
 
@@ -45,7 +44,14 @@ def safe_path(filename: str, inbox: Path) -> Path | None:
     "notizen.txt"           -> None  (not a PDF; "SCAN.PDF" is one)
     "gibtsnicht.pdf"        -> None  (no such file)
     """
-    raise NotImplementedError
+    path = (inbox / filename).resolve()
+    if not path.is_relative_to(inbox.resolve()):
+        return None
+    if path.suffix.lower() != ".pdf":
+        return None
+    if not path.is_file():
+        return None
+    return path
 
 
 class InvoiceSummary(BaseModel):

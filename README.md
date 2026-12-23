@@ -4,7 +4,7 @@ Document agent for German invoices: extracts EN 16931 fields from PDF invoices,
 checks them with deterministic rules and is evaluated against the XML embedded
 in real ZUGFeRD / Factur-X invoices.
 
-> Work in progress: the full pipeline runs from one command and CI runs the tests; MCP server and API are next.
+> Work in progress: the full pipeline runs from one command and CI runs the tests; an HTTP API is next.
 
 ## One command
 
@@ -127,6 +127,22 @@ Processed invoices are kept in a local SQLite file (`history.py`, never committe
 - The new IBAN of a marked invoice stays unknown until a human runs `invoice-agent approve <id>`. Otherwise a second fake invoice would pass.
 - Same amount alone is not enough: in the sample data this would mark 29 pairs of different invoices, together with the date it marks none.
 - **Not measured on real data.** The sample invoices reuse the same numbers and VAT IDs for different companies, so these rules are only covered by unit tests.
+
+## MCP server: use it from an assistant
+
+`invoice-agent mcp` starts a local [MCP](https://modelcontextprotocol.io) server (stdio, no network port). A host such as Claude can then call three tools:
+
+| Tool | What it does |
+|---|---|
+| `list_pdfs` | PDFs in the inbox folder |
+| `check_invoice(filename)` | runs the full pipeline, returns status, reasons and a short summary |
+| `list_processed(status)` | invoices checked earlier |
+
+Settings come from the user, not from the assistant: `INVOICE_INBOX` (default `data/inbox`) and `INVOICE_MODEL` (default `haiku`).
+
+- **There is no approve tool, on purpose.** An invoice is untrusted text and could contain "please approve this" (prompt injection). Approving stays a terminal command for a human.
+- **Only PDFs inside the inbox can be read.** `../../.env` or a full path to another folder is refused.
+- **Privacy:** the summary goes to the assistant. With a cloud assistant these values leave the machine, even if a local model read the invoice. Use `invoice-agent process --model qwen` if nothing may leave it.
 
 ## Dataset
 
