@@ -9,6 +9,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
+from itertools import pairwise
 
 from .evaluate import AMOUNT_FIELDS, LINE_FIELDS, compare
 from .extract import Usage
@@ -33,7 +34,7 @@ def repair_alarms(inv: Invoice, page: str) -> list[str]:
     correctly, so there is nothing to repair.
     """
     alarms = [check_totals(inv), check_lines_sum(inv), check_vat_id(inv)]
-    if inv.iban and not _iban_on_page(inv.iban, page):
+    if inv.iban and not iban_on_page(inv.iban, page):
         alarms.append(check_iban(inv))
     return [a for a in alarms if a is not None]
 
@@ -152,9 +153,19 @@ def _squash(s: str) -> str:
     return re.sub(r"\s", "", s).upper()
 
 
-def _iban_on_page(iban: str, page: str) -> bool:
+def iban_on_page(iban: str, page: str) -> bool:
     """Printed completely? An IBAN with the last digits cut off does not count."""
-    return bool(re.search(re.escape(_squash(iban)) + r"(?![0-9])", _squash(page)))
+    iban = _squash(iban)
+    if re.search(re.escape(iban) + r"(?![0-9])", _squash(page)):
+        return True
+    # A narrow column can wrap the IBAN: the rest stands alone in the next line.
+    rows = [[_squash(c) for c in re.split(r" {2,}", r)] for r in page.splitlines()]
+    return any(
+        cell.endswith(iban[:cut]) and iban[cut:] in below
+        for row, below in pairwise(rows)
+        for cell in row
+        for cut in range(8, len(iban))
+    )
 
 
 def _line_amounts(inv: Invoice) -> int:

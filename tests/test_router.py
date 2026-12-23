@@ -7,6 +7,7 @@ from invoice_agent_de.router import route
 
 GROSS = parse_cii(CII).gross_total
 PAGE = f"Rechnung RE-2026-4711   Gesamtbetrag {str(GROSS).replace('.', ',')} EUR"
+PAGE += "\nIBAN DE89 3704 0044 0532 0130 00"
 
 
 def test_matching_xml_is_used_without_review():
@@ -20,7 +21,7 @@ def test_number_split_by_the_text_layer_still_matches():
 
 
 def test_different_total_keeps_the_xml_but_asks_a_human():
-    r = route(CII, "Rechnung RE-2026-4711   Gesamtbetrag 111,11 EUR")
+    r = route(CII, PAGE.replace(str(GROSS).replace(".", ","), "111,11"))
     assert r.source == "xml" and r.needs_review
     assert r.conflicts == [f"gross total {GROSS} is not on the page"]
 
@@ -28,6 +29,20 @@ def test_different_total_keeps_the_xml_but_asks_a_human():
 def test_different_number_asks_a_human():
     r = route(CII, PAGE.replace("4711", "4712"))
     assert r.source == "xml" and len(r.conflicts) == 1
+
+
+def test_different_iban_asks_a_human():
+    r = route(CII, PAGE.replace("0130 00", "0130 01"))
+    assert r.source == "xml"
+    assert r.conflicts == ["IBAN DE89370400440532013000 is not on the page"]
+
+
+def test_iban_wrapped_in_a_narrow_column_still_matches():
+    wrapped = "Bank    IBAN                  Giro No.\n"
+    wrapped += "044 02  DE89 3704 0044 0532   888-9999\n        0130 00"
+    page = PAGE.replace("IBAN DE89 3704 0044 0532 0130 00", wrapped)
+    assert not route(CII, page).needs_review
+    assert route(CII, page.replace("0130 00", "0130 01")).needs_review
 
 
 def test_scan_without_text_cannot_be_confirmed():

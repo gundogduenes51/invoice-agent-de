@@ -83,7 +83,7 @@ The gold label comes from the embedded XML, but sample XML and visible page do n
 | PDF | Source |
 |---|---|
 | XML agrees with the page | XML, no model call |
-| XML number or gross total is not on the page | XML, marked "needs review" |
+| XML number, gross total or IBAN is not on the page | XML, marked "needs review" |
 | XML has no lines, or no number or total | model reads the page |
 | No XML, or it cannot be read | model reads the page |
 
@@ -93,7 +93,7 @@ On the 211 different PDFs of the sample corpus (`scripts/check_router.py`): 174 
 
 - This is not an accuracy score: the gold labels come from the same XML.
 - The corpus is a ZUGFeRD collection, so the share of invoices without a model call will be lower on real mail.
-- Only number and gross total are compared. Other differences between XML and page stay unnoticed.
+- Only number, gross total and IBAN are compared, by searching the page text without a model. Other differences between XML and page stay unnoticed. The IBAN is included because a different one on the page can be a sign of fraud.
 - ZUGFeRD 1.0 files are read too, although only version 2.0.1 and later counts as an e-invoice.
 
 ## Dataset

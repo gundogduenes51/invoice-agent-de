@@ -14,7 +14,7 @@ from typing import Literal
 
 from .gold import extract_xml, parse_cii
 from .ingest import pdf_text
-from .repair import amount_on_page
+from .repair import amount_on_page, iban_on_page
 from .schema import Invoice
 
 
@@ -41,6 +41,9 @@ def find_conflicts(inv: Invoice, page: str) -> list[str]:
         conflicts.append(f"invoice number {inv.invoice_number} is not on the page")
     if not amount_on_page(inv.gross_total, page):
         conflicts.append(f"gross total {inv.gross_total} is not on the page")
+    # Another IBAN on the page can mean a manipulated invoice.
+    if inv.iban and not iban_on_page(inv.iban, page):
+        conflicts.append(f"IBAN {inv.iban} is not on the page")
     return conflicts
 
 
