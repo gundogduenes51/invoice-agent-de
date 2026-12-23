@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .consumer import check_one_invoice
 from .extract import Extractor
 from .history import History
 from .ingest import sha256
@@ -94,6 +95,9 @@ def _read_with_model(
         result.steps.append("no text layer: model not called")
         return
 
+    if several := check_one_invoice(page):
+        result.reasons.append(several)
+
     extractor = make_extractor()
     ex = extractor.extract(page)
     result.source = extractor.name
@@ -107,6 +111,8 @@ def _read_with_model(
     fixed = repair(extractor, page, ex.invoice)
     result.invoice = fixed.invoice
     result.cost_usd += sum(u.cost_usd for u in fixed.usages)
+    if fixed.gross_lines:
+        result.steps.append("line prices include VAT: converted to net")
     if fixed.status != "clean":
         result.steps.append(
             f"repair loop: {fixed.status} after {len(fixed.usages)} extra call(s), "

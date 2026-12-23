@@ -147,3 +147,19 @@ def test_new_iban_of_a_known_seller_needs_review(go):
 def test_without_saving(go):
     go(Route("xml", inv()), save=False)
     assert go.history.rows() == []
+
+
+def test_two_invoices_in_one_pdf_need_review(go):
+    r = go(
+        LLM, FakeModel(inv()), page=PAGE + "\nRechnungsnummer: RE-1\nRechnung Nr. RE-2"
+    )
+    assert r.status == "review" and "2 invoice numbers" in r.reasons[0]
+
+
+def test_line_prices_with_vat_are_ok(go):
+    lines = [LineItem(name="Toner", net_amount=D("119.00"), vat_rate=D(19))]
+    model = FakeModel(inv(lines=lines))
+    r = go(LLM, model)
+    assert (r.status, model.calls) == ("ok", 1)
+    assert r.invoice.lines[0].net_amount == D("100.00")
+    assert "line prices include VAT: converted to net" in r.steps

@@ -18,6 +18,13 @@ uv run invoice-agent process rechnung.pdf --model qwen   # local model, nothing 
 
 `ok` means that no check failed. It does not prove that every value was read correctly.
 
+## Invoices to private customers
+
+Two rules for model answers, both in `consumer.py` and both without a model call:
+
+- **Line prices with VAT:** shops print them this way, but the schema wants net amounts. The lines are only converted if the invoice proves it: they add up to the gross total, and after the conversion to the net total. Otherwise nothing changes and the line sum check sends the invoice to a human.
+- **Several invoices in one PDF:** more than one labelled invoice number on the pages means "needs review", because only one invoice is read. Numbers printed without a label are not found.
+
 ## Router: XML first, model only when needed
 
 `invoice-agent route <pdf>` decides where the data comes from:

@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from itertools import pairwise
 
+from .consumer import lines_to_net
 from .evaluate import AMOUNT_FIELDS, LINE_FIELDS, compare
 from .extract import Usage
 from .schema import HEADER_FIELDS, Invoice
@@ -82,12 +83,19 @@ def accept_repair(old: Invoice, new: Invoice, page: str) -> bool:
     2. Every changed amount is printed on the page (changed_amounts,
        amount_on_page).
     3. Nothing was removed (removed_values).
+
+    Lines printed with VAT are converted to net, and a converted amount is not
+    on the page. So for rule 2 the answer may count as given or as converted.
     """
-    if repair_alarms(new, page):
+    net = lines_to_net(new)
+    if repair_alarms(net, page):
         return False
     if removed_values(old, new):
         return False
-    return all(amount_on_page(a, page) for a in changed_amounts(old, new))
+    return any(
+        all(amount_on_page(a, page) for a in changed_amounts(old, answer))
+        for answer in (new, net)
+    )
 
 
 # ---- The loop ----------------------------------------------------------------
@@ -99,16 +107,19 @@ class RepairResult:
     status: str  # clean | repaired | needs_review
     alarms: list[str] = field(default_factory=list)  # alarms of the first answer
     usages: list[Usage] = field(default_factory=list)  # one per extra model call
+    gross_lines: bool = False  # the lines had VAT in them and were converted
 
 
 def repair(
     extractor, page: str, first: Invoice, max_rounds: int = MAX_ROUNDS
 ) -> RepairResult:
+    as_read, first = first, lines_to_net(first)
+    gross_lines = first is not as_read
     alarms = repair_alarms(first, page)
     if not alarms:
-        return RepairResult(first, "clean")
+        return RepairResult(first, "clean", gross_lines=gross_lines)
 
-    result = RepairResult(first, "needs_review", alarms)
+    result = RepairResult(first, "needs_review", alarms, gross_lines=gross_lines)
     shown, messages = first, alarms
     for _ in range(max_rounds):
         ex = extractor.repair(page, shown, messages)
@@ -117,7 +128,8 @@ def repair(
             break
         # Always compared with the first answer, not with a rejected attempt.
         if accept_repair(first, ex.invoice, page):
-            result.invoice, result.status = ex.invoice, "repaired"
+            result.invoice, result.status = lines_to_net(ex.invoice), "repaired"
+            result.gross_lines = result.invoice is not ex.invoice
             break
         shown = ex.invoice
         messages = repair_alarms(shown, page) or [REJECTED]
