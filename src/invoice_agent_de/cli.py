@@ -266,5 +266,13 @@ def approve(invoice_id: int) -> None:
         raise typer.Exit(1)
 
 
+@app.command()
+def mcp() -> None:
+    """Start the MCP server. A host such as Claude runs this, not a human."""
+    from .server import mcp as server
+
+    server.run()
+
+
 def main() -> None:
     app()

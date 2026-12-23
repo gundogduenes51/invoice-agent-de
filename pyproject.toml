@@ -12,6 +12,7 @@ dependencies = [
     "duckdb>=2.0.1",
     "factur-x>=7.10",
     "lxml>=6.2.1",
+    "mcp>=2.4",
     "pdfplumber>=0.11.11",
     "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
