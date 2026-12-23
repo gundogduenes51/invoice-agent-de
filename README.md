@@ -36,6 +36,7 @@ On the original 13 fields the new run scores 97.2% (before: 97.0%). `allowance_t
 | Granite 4.2 8B (local) | 90.2% / 92.9% | 91.2% | 41.6% | 81.7% | 94.0% | 7.0 s | none |
 
 - The line gap is almost only the unit code: local models copy "Stk" from the page instead of the UN/ECE code H87.
+- **Added after seeing these results:** our code now translates printed units (`units.py`), because this is a lookup and not a reading task. Rescored on the same saved answers, line field accuracy (strict / corrected) goes from 76.8% / 81.5% to 81.3% / 89.1% for Qwen and from 74.3% / 81.7% to 80.6% / 91.9% for Granite. Haiku stays at 85.6% / 94.3%. The table shows the scores before this change.
 - The smaller model is better and faster here. This is one run per model on sample invoices, so small differences should not be over-read.
 - The checks matter more for local models: 14 invoices with an alarm for Haiku (all with a real error), 39 for Qwen (34) and 56 for Granite (51). Granite got 10 IBANs wrong by dropping or swapping digits, and the checksum caught all 10.
 

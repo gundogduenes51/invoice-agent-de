@@ -17,6 +17,7 @@ from typing import Protocol
 from pydantic import BaseModel, Field
 
 from .schema import Invoice, LineItem
+from .units import to_unit_code
 
 SYSTEM_PROMPT = """You extract data from German business invoices (Rechnungen, Gutschriften).
 You receive the text layer of a PDF; columns may be spread out by whitespace.
@@ -167,7 +168,7 @@ def to_invoice(x: ExtractedInvoice) -> Invoice:
             LineItem(
                 name=line.name,
                 quantity=_dec(line.quantity),
-                unit_code=line.unit_code,
+                unit_code=to_unit_code(line.unit_code),
                 net_unit_price=_dec(line.net_unit_price),
                 net_amount=_dec(line.net_amount),
                 vat_rate=_dec(line.vat_rate),
