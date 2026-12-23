@@ -52,7 +52,7 @@ These scores use labels corrected where the XML and the page disagree. Without a
 | Qwen3.5 4B, local | 98.3% | 85.3% |
 | Granite 4.2 8B, local | 92.4% | 92.8% |
 
-These invoices are cleaner and share one layout, so the higher scores do not mean the system got better. The test also found a real error: on direct debits, all four models took the customer's IBAN for the seller's. [Details](docs/evaluation.md#held-out-test-40-new-invoices-2026-12-23).
+These invoices are cleaner and share one layout, so the higher scores do not mean the system got better. The test also found a real error: on direct debits, all four models took the customer's IBAN for the seller's. After a prompt fix, Haiku no longer does this on any of the 6 direct debits in both sets, and its header score stays within run-to-run noise (99.8% here, 96.2% on the first set). [Details](docs/evaluation.md#held-out-test-40-new-invoices-2026-12-23).
 
 ## Try it
 

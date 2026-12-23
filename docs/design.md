@@ -48,7 +48,7 @@ Processed invoices are kept in a local SQLite file (`history.py`, never committe
 | Same number, other gross total | needs review |
 | Other number, same gross total and same date | needs review |
 | Other number, same gross total, other date (rent, subscription) | fine |
-| Known seller, IBAN not seen before | needs review |
+| Known seller, IBAN not seen before (not on credit notes, where the IBAN is the customer's) | needs review |
 
 - The new IBAN of a marked invoice stays unknown until a human runs `invoice-agent approve <id>`. Otherwise a second fake invoice would pass. `invoice-agent reject <id>` refuses an invoice or takes back a wrong approval.
 - Same amount alone is not enough: in the sample data this would mark 29 pairs of different invoices, together with the date it marks none.

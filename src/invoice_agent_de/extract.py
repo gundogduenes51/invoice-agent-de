@@ -31,6 +31,7 @@ Rules:
 - seller_vat_id is the USt-IdNr (e.g. DE123456789), not the Steuernummer.
 - type_code: 380 for an invoice, 381 for a credit note (Gutschrift), 384 for a corrected invoice; otherwise the UNTDID 1001 code that fits.
 - unit_code: UN/ECE Recommendation 20 code (H87 piece, C62 unit, HUR hour, KGM kilogram, MTR metre, LTR litre, DAY day, XPP package) when the unit is clear.
+- iban is the seller's account, never the buyer's. On a direct debit (Lastschrift), the account the money is collected from ("von Ihrem Konto", "Käufer-IBAN") is the buyer's: ignore it. Return the seller's IBAN if it is printed too, otherwise null. On a credit note (Gutschrift), return the account that receives the refund.
 - If a field is not on the document, return null. Never guess."""
 
 

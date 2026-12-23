@@ -41,6 +41,23 @@ What it found, not fixed at the time of this run:
 
 The full pipeline (`process`) read all 40 from the XML without a model: 35 ok, 5 review. Two of the five are the credit notes above. The other three are fictional companies that share a VAT ID.
 
+### After the IBAN fixes (2026-12-23)
+
+Two changes: the prompt now says whose account counts, and the history ignores the IBAN of credit notes (type 381). Only Haiku was run again, on both sets. These 40 invoices are no longer unseen for this version.
+
+| Haiku 5.5, corrected score | Before | After |
+|---|---|---|
+| Direct debits with the customer's IBAN returned (both sets, 6 PDFs) | 6 | 0 |
+| Seller IBANs right (where the label has one, both sets) | 117 of 117 | 117 of 117 |
+| Header field acc., 40 held-out invoices | 99.8% | 99.8% |
+| Header field acc., 70 distinct invoices | 96.5% (839 of 869) | 96.2% (836 of 869) |
+| Pipeline on the 40 invoices, sent to review | 5 | 3 |
+
+- The three header values lost on the 70 invoices are dates, a name and a type code, not IBANs. One run each, and the 95% interval of the difference includes zero (-1.0 to +0.2 points), so this is not a measured improvement or loss.
+- **The first version of the prompt sentence was wrong.** It said "on a direct debit return null". That fixed the 6 cases but also dropped the seller's IBAN on a rent invoice that prints both accounts (3 copies). The total score went up at the same time, so only comparing invoice by invoice showed it.
+- The accuracy score does not count a value the model returns where the label is empty. Five of these six errors were already in the first dataset and stayed unnoticed, although the report listed them as "hallucinated".
+- The table of four models above still uses the old prompt, so that all models are compared under the same conditions.
+
 ## Earlier results (first run, 2026-12-22)
 
 Same prompt and schema for both models, effort `medium`, layout text with compacted whitespace.
