@@ -6,6 +6,7 @@ a finding only marks the invoice, the decision belongs to a human.
 
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 from dataclasses import dataclass
@@ -77,8 +78,12 @@ class History:
         self.db = sqlite3.connect(path)
         self.db.execute(
             "CREATE TABLE IF NOT EXISTS invoices ("
-            "id INTEGER PRIMARY KEY, file_hash TEXT, status TEXT, invoice TEXT)"
+            "id INTEGER PRIMARY KEY, file_hash TEXT, status TEXT, invoice TEXT, "
+            "reasons TEXT)"
         )
+        columns = [c[1] for c in self.db.execute("PRAGMA table_info(invoices)")]
+        if "reasons" not in columns:  # file written by an earlier version
+            self.db.execute("ALTER TABLE invoices ADD COLUMN reasons TEXT")
 
     def close(self) -> None:
         self.db.close()
@@ -94,6 +99,10 @@ class History:
         rows = self.db.execute("SELECT id, status, invoice FROM invoices ORDER BY id")
         return [(i, s, Invoice.model_validate_json(inv)) for i, s, inv in rows]
 
+    def reasons(self) -> dict[int, list[str]]:
+        rows = self.db.execute("SELECT id, reasons FROM invoices")
+        return {i: json.loads(r) if r else [] for i, r in rows}
+
     def check(self, new: Invoice) -> list[Finding]:
         findings = []
         known_ibans = set()
@@ -106,7 +115,7 @@ class History:
                     Finding(
                         kind,
                         f"{new.invoice_number} over {new.gross_total} looks like "
-                        f"#{old_id}: {old.invoice_number} over {old.gross_total}",
+                        f"#{old_id} ({status}): {old.invoice_number} over {old.gross_total}",
                     )
                 )
             # Only accepted invoices count. Otherwise the first fake invoice would
@@ -119,19 +128,33 @@ class History:
             )
         return findings
 
-    def add(self, inv: Invoice, file_hash: str, status: str) -> int:
+    def add(
+        self,
+        inv: Invoice,
+        file_hash: str,
+        status: str,
+        reasons: list[str] | None = None,
+    ) -> int:
         """status: "ok", "review" or "duplicate"."""
         with self.db:
             cur = self.db.execute(
-                "INSERT INTO invoices (file_hash, status, invoice) VALUES (?, ?, ?)",
-                (file_hash, status, inv.model_dump_json()),
+                "INSERT INTO invoices (file_hash, status, invoice, reasons) "
+                "VALUES (?, ?, ?, ?)",
+                (file_hash, status, inv.model_dump_json(), json.dumps(reasons or [])),
             )
         return cur.lastrowid
 
     def approve(self, invoice_id: int) -> bool:
         """A human accepted the invoice; from now on its IBAN is known."""
+        return self._set_status(invoice_id, "ok")
+
+    def reject(self, invoice_id: int) -> bool:
+        """Also takes back an approval: the IBAN is no longer known through it."""
+        return self._set_status(invoice_id, "rejected")
+
+    def _set_status(self, invoice_id: int, status: str) -> bool:
         with self.db:
             cur = self.db.execute(
-                "UPDATE invoices SET status = 'ok' WHERE id = ?", (invoice_id,)
+                "UPDATE invoices SET status = ? WHERE id = ?", (status, invoice_id)
             )
         return cur.rowcount == 1

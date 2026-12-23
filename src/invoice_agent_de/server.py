@@ -120,12 +120,16 @@ def check_invoice(filename: str) -> InvoiceSummary:
 
 @mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
 def list_processed(
-    status: Literal["ok", "review", "duplicate"] | None = None,
+    status: Literal["ok", "review", "duplicate", "rejected"] | None = None,
 ) -> list[InvoiceSummary]:
     """List invoices checked earlier, optionally only those with one status."""
     history = History(HISTORY)
     try:
-        rows = history.rows()
+        rows, reasons = history.rows(), history.reasons()
     finally:
         history.close()
-    return [summarize(s, inv, i) for i, s, inv in rows if status in (None, s)]
+    return [
+        summarize(s, inv, i, reasons=reasons[i])
+        for i, s, inv in rows
+        if status in (None, s)
+    ]

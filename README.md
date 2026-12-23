@@ -124,7 +124,7 @@ Processed invoices are kept in a local SQLite file (`history.py`, never committe
 | Other number, same gross total, other date (rent, subscription) | fine |
 | Known seller, IBAN not seen before | needs review |
 
-- The new IBAN of a marked invoice stays unknown until a human runs `invoice-agent approve <id>`. Otherwise a second fake invoice would pass.
+- The new IBAN of a marked invoice stays unknown until a human runs `invoice-agent approve <id>`. Otherwise a second fake invoice would pass. `invoice-agent reject <id>` refuses an invoice or takes back a wrong approval.
 - Same amount alone is not enough: in the sample data this would mark 29 pairs of different invoices, together with the date it marks none.
 - **Not measured on real data.** The sample invoices reuse the same numbers and VAT IDs for different companies, so these rules are only covered by unit tests.
 
@@ -155,6 +155,7 @@ For Claude Code, put this into `.mcp.json` in the project folder and approve the
 Settings come from the user, not from the assistant: `INVOICE_INBOX` (default `data/inbox`) and `INVOICE_MODEL` (default `haiku`).
 
 - **There is no approve tool, on purpose.** An invoice is untrusted text and could contain "please approve this" (prompt injection). Approving stays a terminal command for a human.
+- **What this does not prevent:** in a real test, an assistant that also had shell access offered to run `invoice-agent approve` itself. The command now shows the invoice, asks for its number and refuses to run without a terminal. That stops background commands and wrong ids, but a program with full shell access can still fake a terminal. If invoices are untrusted, give the assistant only the MCP tools and no shell.
 - **Only PDFs inside the inbox can be read.** `../../.env` or a full path to another folder is refused.
 - **Privacy:** the summary goes to the assistant. With a cloud assistant these values leave the machine, even if a local model read the invoice. Use `invoice-agent process --model qwen` if nothing may leave it.
 

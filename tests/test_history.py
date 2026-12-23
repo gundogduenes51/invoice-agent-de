@@ -1,3 +1,4 @@
+import sqlite3
 from datetime import date
 from decimal import Decimal
 
@@ -104,8 +105,36 @@ def test_same_file_is_found_without_extraction(history):
     assert history.find_file("h2") is None
 
 
-def test_approve_unknown_id(history):
+def test_unknown_id(history):
     assert not history.approve(7)
+    assert not history.reject(7)
+
+
+def test_reject_takes_back_a_wrong_approval(history):
+    history.add(inv(), "h1", "ok")
+    fake = history.add(inv("RE-117", iban=B), "h2", "review")
+    history.approve(fake)
+    assert history.check(inv("RE-118", iban=B)) == []
+    history.reject(fake)
+    assert [f.kind for f in history.check(inv("RE-118", iban=B))] == ["review"]
+
+
+def test_file_of_an_earlier_version_still_opens(tmp_path):
+    db = sqlite3.connect(tmp_path / "old.db")
+    db.execute(
+        "CREATE TABLE invoices "
+        "(id INTEGER PRIMARY KEY, file_hash TEXT, status TEXT, invoice TEXT)"
+    )
+    db.execute(
+        "INSERT INTO invoices VALUES (1, 'h1', 'ok', ?)", (inv().model_dump_json(),)
+    )
+    db.commit()
+    db.close()
+    h = History(tmp_path / "old.db")
+    h.add(inv("RE-2"), "h2", "review", ["why"])
+    assert h.rows()[0] == (1, "ok", inv())
+    assert h.reasons() == {1: [], 2: ["why"]}
+    h.close()
 
 
 def test_history_survives_a_restart(tmp_path):

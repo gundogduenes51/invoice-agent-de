@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import typer
@@ -253,15 +254,58 @@ def history() -> None:
     h.close()
 
 
+def _is_terminal() -> bool:
+    # Windows reports the null device as a terminal, so stdin alone is not enough.
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
 @app.command()
 def approve(invoice_id: int) -> None:
-    """Accept a marked invoice; its IBAN counts as known from now on."""
+    """Accept a marked invoice; its IBAN counts as known from now on.
+
+    Asks for the invoice number, and only in a real terminal. This stops scripts
+    and assistants that run commands in the background, but not every program
+    with full access to this computer.
+    """
+    from .history import History
+
+    if not _is_terminal():
+        console.print("approve only works when a human types it in a terminal")
+        raise typer.Exit(1)
+    h = History()
+    try:
+        found = {i: (status, inv) for i, status, inv in h.rows()}.get(invoice_id)
+        if found is None:
+            console.print(f"no invoice #{invoice_id}")
+            raise typer.Exit(1)
+        status, inv = found
+        console.print(
+            f"#{invoice_id} {status} | {inv.seller_name} | {inv.invoice_number} | "
+            f"{inv.issue_date} | {inv.gross_total} | IBAN {inv.iban}",
+            markup=False,
+        )
+        for reason in h.reasons()[invoice_id]:
+            console.print(f"- {reason}", markup=False)
+        expected = inv.invoice_number or str(invoice_id)
+        what = "invoice number" if inv.invoice_number else "id"
+        if typer.prompt(f"Type the {what} to approve").strip() != expected:
+            console.print("does not match, nothing changed")
+            raise typer.Exit(1)
+        h.approve(invoice_id)
+        console.print(f"#{invoice_id} approved")
+    finally:
+        h.close()
+
+
+@app.command()
+def reject(invoice_id: int) -> None:
+    """Refuse an invoice, or take back an approval. The record is kept."""
     from .history import History
 
     h = History()
-    found = h.approve(invoice_id)
+    found = h.reject(invoice_id)
     h.close()
-    console.print(f"#{invoice_id} approved" if found else f"no invoice #{invoice_id}")
+    console.print(f"#{invoice_id} rejected" if found else f"no invoice #{invoice_id}")
     if not found:
         raise typer.Exit(1)
 

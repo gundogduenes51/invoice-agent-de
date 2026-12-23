@@ -79,7 +79,9 @@ def process(
     elif result.reasons:
         result.status = "review"
     if save:
-        result.history_id = history.add(result.invoice, file_hash, result.status)
+        result.history_id = history.add(
+            result.invoice, file_hash, result.status, result.reasons
+        )
     return result
 
 
