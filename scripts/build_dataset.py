@@ -63,6 +63,7 @@ def main() -> int:
     stats: Counter[str] = Counter()
     manifest = []
     content_keys: set[str] = set()
+    used_ids: set[str] = set()
 
     for path in candidate_pdfs():
         stats["candidates"] += 1
@@ -104,6 +105,11 @@ def main() -> int:
             continue
 
         doc_id = slug(path)
+        if (
+            doc_id in used_ids
+        ):  # slugs are cut at 120 characters, so long paths can collide
+            doc_id = f"{doc_id}_{pdf_hash[:8]}"
+        used_ids.add(doc_id)
         flags = []
         if len(text.strip()) < 50:
             flags.append("no_text_layer")

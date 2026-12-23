@@ -12,17 +12,17 @@ Same prompt and schema for both models, effort `medium`, layout text with compac
 
 | Model | Invoices | Header field accuracy | All header fields right | Line recall | Line field accuracy | Latency p50 | Cost / 1000 invoices |
 |---|---|---|---|---|---|---|---|
-| Claude Haiku 5.5 | 190 | 97.0% | 64.7% | 98.8% | 95.3% | 4.2 s | $0.84 |
-| Claude Haiku 5.5 | 72 distinct | 95.3% | 51.4% | 96.4% | 92.6% | 4.4 s | $0.88 |
-| Claude Sonnet 5.5 | 72 distinct | 96.4% | 55.6% | 94.9% | 90.5% | 2.7 s | $11.28 |
+| Claude Haiku 5.5 | 190 | 97.0% | 64.7% | 98.8% | 95.2% | 4.3 s | $0.84 |
+| Claude Haiku 5.5 | 72 distinct | 95.3% | 51.4% | 96.5% | 92.8% | 4.7 s | $0.88 |
+| Claude Sonnet 5.5 | 72 distinct | 96.4% | 55.6% | 95.0% | 90.7% | 2.8 s | $11.35 |
 
 **Strict vs. corrected score.** Some of the fairness rules below were added after looking at the first model results. To keep that visible, every run is also scored in strict mode (`invoice-agent show <run> --strict`): uncorrected gold straight from the XML, and only the comparison rules fixed before any model ran (amount tolerance, ID whitespace, 90% name similarity, line matching).
 
 | Model | Invoices | Header field acc. strict / corrected | All header right strict / corrected | Line precision strict / corrected | Line field acc. strict / corrected |
 |---|---|---|---|---|---|
-| Claude Haiku 5.5 | 190 | 94.3% / 97.0% | 38.9% / 64.7% | 96.1% / 100.0% | 86.2% / 95.3% |
-| Claude Haiku 5.5 | 72 distinct | 92.4% / 95.3% | 37.5% / 51.4% | 94.5% / 100.0% | 84.9% / 92.6% |
-| Claude Sonnet 5.5 | 72 distinct | 93.9% / 96.4% | 43.1% / 55.6% | 94.4% / 100.0% | 82.6% / 90.5% |
+| Claude Haiku 5.5 | 190 | 94.3% / 97.0% | 38.9% / 64.7% | 96.2% / 100.0% | 86.3% / 95.2% |
+| Claude Haiku 5.5 | 72 distinct | 92.4% / 95.3% | 37.5% / 51.4% | 94.7% / 100.0% | 85.3% / 92.8% |
+| Claude Sonnet 5.5 | 72 distinct | 93.9% / 96.4% | 43.1% / 55.6% | 94.6% / 100.0% | 83.1% / 90.7% |
 
 The model ranking does not change between the two modes.
 

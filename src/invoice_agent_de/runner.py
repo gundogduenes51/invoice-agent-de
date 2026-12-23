@@ -31,6 +31,9 @@ def load_manifest(dataset: Path = DATASET) -> list[dict]:
         .read_text(encoding="utf-8")
         .splitlines()
     ]
+    ids = [r["id"] for r in rows]
+    if len(ids) != len(set(ids)):
+        raise ValueError("duplicate ids in the manifest: invoices overwrite each other")
     rows = [r for r in rows if not r["excluded"]]
     # Stable pseudo-random order, so --limit N always takes the same sample.
     return sorted(rows, key=lambda r: hashlib.sha256(r["id"].encode()).hexdigest())
