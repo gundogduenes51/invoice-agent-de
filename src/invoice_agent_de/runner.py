@@ -17,6 +17,7 @@ from pathlib import Path
 
 from .evaluate import LINE_FIELDS, accuracy, compare
 from .extract import Extraction, Extractor, Usage
+from .repair import accept_repair, outcome_changes, repair
 from .schema import HEADER_FIELDS, Invoice
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -205,3 +206,71 @@ def report(run_dir: Path, dataset: Path = DATASET, strict: bool = False) -> dict
         json.dumps(summary, indent=2), encoding="utf-8"
     )
     return summary
+
+
+def repair_run(
+    extractor, source: Path, dataset: Path = DATASET, workers: int = 4
+) -> tuple[Path, list[dict]]:
+    """Run the repair loop on the saved answers of a run (no new first read).
+
+    Writes runs/<source>_repaired and returns one row per invoice with an alarm.
+    """
+    lines = (source / "predictions.jsonl").read_text(encoding="utf-8").splitlines()
+    records = [json.loads(line) for line in lines if line]
+
+    def page_of(rec: dict) -> str:
+        return (dataset / "text" / f"{rec['id']}.txt").read_text(encoding="utf-8")
+
+    # Fail here, before any paid call, if accept_repair is not written yet.
+    first = Invoice.model_validate(records[0]["prediction"])
+    accept_repair(first, first, page_of(records[0]))
+
+    def work(rec: dict):
+        inv = Invoice.model_validate(rec["prediction"])
+        try:
+            return repair(extractor, page_of(rec), inv)
+        except Exception as exc:  # noqa: BLE001 - one bad call must not kill a paid run
+            print(f"{rec['id']}: ERROR {type(exc).__name__}: {exc}")
+            return None
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(work, records))
+
+    rows = []
+    out_dir = source.with_name(source.name + "_repaired")
+    out_dir.mkdir(exist_ok=True)
+    with (out_dir / "predictions.jsonl").open("w", encoding="utf-8") as fh:
+        for rec, res in zip(records, results, strict=True):
+            if res is None or res.status == "clean":
+                new = rec if res else {**rec, "repair": {"status": "error"}}
+                fh.write(json.dumps(new, ensure_ascii=False) + "\n")
+                continue
+            # The usage of a repaired invoice covers the first read and all repairs.
+            usage = dict(rec["usage"])
+            for u in res.usages:
+                for k in ("input_tokens", "output_tokens", "latency_s", "cost_usd"):
+                    usage[k] += getattr(u, k)
+            gold = Invoice.model_validate_json(
+                (dataset / "gold" / f"{rec['id']}.json").read_text(encoding="utf-8")
+            )
+            before = Invoice.model_validate(rec["prediction"])
+            changes = outcome_changes(gold, before, res.invoice, page_of(rec))
+            row = {
+                "id": rec["id"],
+                "content_key": rec["content_key"],
+                "status": res.status,
+                "rounds": len(res.usages),
+                "fixed": changes["fixed"],
+                "broken": changes["broken"],
+                "cost_usd": sum(u.cost_usd for u in res.usages),
+                "alarms": res.alarms,
+            }
+            rows.append(row)
+            new = {
+                **rec,
+                "prediction": json.loads(res.invoice.model_dump_json()),
+                "usage": usage,
+                "repair": row,
+            }
+            fh.write(json.dumps(new, ensure_ascii=False) + "\n")
+    return out_dir, rows

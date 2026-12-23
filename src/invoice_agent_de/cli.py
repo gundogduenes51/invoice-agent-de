@@ -116,6 +116,34 @@ def show(
 
 
 @app.command()
+def repair(
+    run_dir: Path,
+    model: str = typer.Option("haiku", help="haiku, sonnet or a Claude model id"),
+    effort: str = typer.Option("medium", help="Claude effort: low, medium, high"),
+) -> None:
+    """Send the invoices of a run that failed a check back to the model."""
+    from .extract import ClaudeExtractor
+    from .runner import repair_run, report
+
+    load_dotenv()
+    out_dir, rows = repair_run(ClaudeExtractor(model, effort=effort), run_dir)
+    for r in rows:
+        console.print(
+            f"{r['status']:<12} rounds={r['rounds']} fixed={r['fixed']} "
+            f"broken={r['broken']}  {r['id'][-55:]}"
+        )
+    console.print(
+        f"{len(rows)} invoices with alarms "
+        f"({len({r['content_key'] for r in rows})} distinct), "
+        f"{sum(r['status'] == 'repaired' for r in rows)} repaired, "
+        f"values fixed {sum(r['fixed'] for r in rows)}, "
+        f"broken {sum(r['broken'] for r in rows)}, "
+        f"cost ${sum(r['cost_usd'] for r in rows):.4f}"
+    )
+    print_report(report(out_dir))
+
+
+@app.command()
 def extract(
     pdf: Path,
     model: str = typer.Option("haiku", help="haiku, sonnet or a Claude model id"),

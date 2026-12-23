@@ -33,6 +33,22 @@ Rules:
 - If a field is not on the document, return null. Never guess."""
 
 
+REPAIR_PROMPT = """{page}
+
+This is an earlier extraction of the same invoice:
+<earlier_extraction>
+{previous}
+</earlier_extraction>
+
+Automatic checks failed:
+{alarms}
+
+Read the document again and return the complete, corrected extraction.
+- Only use values printed in the document. Never calculate or invent a number to make a check pass.
+- On credit notes and corrected invoices, signs can be reversed. There, allowance_total and charge_total may be negative, even though they are normally positive.
+- If the document itself does not add up, return what is printed."""
+
+
 class ExtractedLine(BaseModel):
     name: str | None = Field(description="Item name")
     quantity: str | None = Field(description="Invoiced quantity")
@@ -169,6 +185,10 @@ PRICES = {
 ALIASES = {"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-5"}
 
 
+def _page_block(text: str) -> str:
+    return f"<invoice_text>\n{compact(text)}\n</invoice_text>"
+
+
 class ClaudeExtractor:
     def __init__(self, model: str, effort: str = "medium", client=None):
         import anthropic
@@ -178,17 +198,12 @@ class ClaudeExtractor:
         self.name = f"{self.model}@{effort}"
         self.client = client or anthropic.Anthropic()
 
-    def _call(self, text: str):
+    def _call(self, prompt: str):
         kwargs = {
             "model": self.model,
             "max_tokens": 16000,
             "system": SYSTEM_PROMPT,
-            "messages": [
-                {
-                    "role": "user",
-                    "content": f"<invoice_text>\n{compact(text)}\n</invoice_text>",
-                }
-            ],
+            "messages": [{"role": "user", "content": prompt}],
             "output_format": ExtractedInvoice,
             "output_config": {"effort": self.effort},
         }
@@ -200,8 +215,21 @@ class ClaudeExtractor:
         return self.client.messages.parse(**kwargs)
 
     def extract(self, text: str) -> Extraction:
+        return self._run(_page_block(text))
+
+    def repair(self, text: str, previous: Invoice, alarms: list[str]) -> Extraction:
+        """Second look: the page again, the earlier answer and the failed checks."""
+        return self._run(
+            REPAIR_PROMPT.format(
+                page=_page_block(text),
+                previous=previous.model_dump_json(indent=1),
+                alarms="\n".join(f"- {a}" for a in alarms),
+            )
+        )
+
+    def _run(self, prompt: str) -> Extraction:
         start = time.perf_counter()
-        response = self._call(text)
+        response = self._call(prompt)
         latency = time.perf_counter() - start
         u = response.usage
         p_in, p_out = PRICES.get(self.model, (0.0, 0.0))
